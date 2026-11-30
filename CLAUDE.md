@@ -40,7 +40,7 @@ A merge to `main` is a production deploy; there is no PR check workflow, so run 
 `VITE_API_URL` (falls back to localhost:5000 in dev, `https://api.wellmindly.com/api` in a production build), `VITE_GA_MEASUREMENT_ID`. `VITE_CLARITY_PROJECT_ID` must stay empty here.
 
 ## Gotchas
-- Auth: password login to `/auth/login` with role ADMIN; JWT (7 days) in `localStorage['admin_token']`; role checked client-side from the token payload (ADMIN, SUPER_ADMIN). A 401 signs out except on `/v1/admin` calls, where an expired token only produces error toasts.
+- Auth: password login to `/auth/login` with role ADMIN; JWT (7 days) in `localStorage['admin_token']`; role checked client-side from the token payload (ADMIN, SUPER_ADMIN). Any 401 from `apiRequest` signs out and shows "Your session expired, please sign in again." on the login screen; a 403 stays an error toast.
 - Several admin workflows are browser-local only: partnership stages and notes, counselor stages, general-contact status, and the moderation audit log live in `localStorage` (`wellmindly_*` keys). They are not shared between admins or devices and are lost when storage is cleared. "Counselor" and "Crisis" escalation buttons only write that local log; they notify nobody.
 - Master calendar falls back to a guessed Jitsi room when a session has no `meetingLink`; real links come from the backend.
 - Seed/demo data and the Policy Guide copy contain words that are banned in product copy (journey, wellness, mental health). Do not add more.
