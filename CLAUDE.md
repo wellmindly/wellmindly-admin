@@ -1,46 +1,47 @@
-# CLAUDE.md
+# CLAUDE.md - WellMindly Admin Console
 
-**Quick-start guide for Claude Code - Complete details in linked docs**
+Super-admin command center for admin.wellmindly.com: student registry, counselor vetting and directory, master calendar,
+TalkMindly moderation, partnership and contact inboxes, feedback analytics, access control (university domains / bypass emails), policy guide.
+Cross-repo rules: `../wellmindly-workspace/CLAUDE.md` (branch + draft PR, never push to `main`, test DB and dummy keys only).
+This console shows individual student records to admins. Treat every change with that in mind.
 
----
+## Stack
+Vite 8, vanilla JavaScript (ES modules, no framework, no TypeScript), Chart.js 4.6.1 (npm, all registerables bundled), boxicons 2.1.4 (npm, CSS font),
+Google Fonts (Inter, Outfit) loaded from fonts.googleapis.com. No lint, no tests, no typecheck.
 
-## Project Overview
-
-Application for See README
-
-**Tech Stack**: Unknown
-
----
-
-## Session Start Protocol ⚡
-
-**MANDATORY** at start of each session:
-
+## Commands
 ```bash
-# Load essential docs (~800 tokens - 2 min read)
-✓ .claude/COMMON_MISTAKES.md      # ⚠️ CRITICAL - Read FIRST
-✓ .claude/QUICK_START.md          # Essential commands
-✓ .claude/ARCHITECTURE_MAP.md     # File locations
+npm ci
+cp .env.example .env        # optional
+npm run dev                 # http://localhost:5177 (strictPort)
+npm run build               # vite build -> dist/
+npm run preview
 ```
+`npm run deploy` / `predeploy` (gh-pages) are obsolete: production deploys through GitHub Actions to S3. Do not run them.
 
-**At task completion:**
-- Create completion doc in `.claude/completions/YYYY-MM-DD-task-name.md`
-- Move session file to `.claude/sessions/archive/` (if created)
+## Structure
+- `index.html` (~2300 lines): the whole UI. Login screen, sidebar, 13 `#tab-*` panes (overview, students, quizzes, moderation, counselors, counselor-mgmt, master-calendar, dual-feedback, university, contacts, feedback, access-control, policies) and all static modals (`#modal-*`, `.modal-wrapper`). Handlers are inline `onclick="..."`, so a strict CSP is not possible until they are removed.
+- `src/main.js` (~6300 lines): everything else. `state` object; `switchTab(name)` (also `window.switchTab`); `apiRequest / apiFetch / apiPost / apiAction` (bearer token, base `VITE_API_URL`); Chart.js charts (call `destroyAllCharts` before redraw); `downloadCSV` (neutralises leading `= + - @`); `showToast`, `showAppDialog`/`confirmDialog` (use these, never `alert`/`confirm`); `escapeHtml`.
+- `src/analytics.js`: consent-gated GA only. Clarity is deliberately disabled here (student records). Event/param allow-lists are enforced.
+- `src/style.css` (~2900 lines), `src/counter.js` and `src/assets/*` are Vite-template leftovers (unused).
 
-**⚠️ NEVER auto-load:**
-- Files in `.claude/completions/` (0 token cost)
-- Files in `.claude/sessions/` (0 token cost)
-- Files in `docs/archive/` (0 token cost)
+## Rules for editing main.js
+- Any server-supplied value that goes into an `innerHTML` template must go through `escapeHtml()`. For values passed as JS arguments inside `onclick="..."`, use `escapeHtml(JSON.stringify(v))` (see the moderation rows). Prefer `textContent` for modals and toasts.
+- Public forms (`/contacts/university`, `/contacts/general`) accept raw HTML in name/message fields, so those fields are attacker-controlled when rendered here.
+- Destructive actions must call `confirmDialog` first (remove domain, delete room, delete session, suspend counselor are examples).
 
----
+## Deploy
+`.github/workflows/deploy.yml`: push to `main` (or manual dispatch) -> Node 20, `npm ci`, `npm run build` (`VITE_API_URL` from repo secrets), `aws s3 sync` to the `admin.wellmindly.com` bucket
+(hashed `assets/` immutable for a year, HTML `no-cache`, `--delete` for the rest), then CloudFront invalidation `/*` on distribution `E1YFNU7AHBWIMY`.
+It deploys via GitHub OIDC role `wellmindly-deploy-admin` (`arn:aws:iam::483591406664:role/wellmindly-deploy-admin`, region ap-south-1); the role trusts only this repo's `main` branch and can touch only that bucket and distribution, so the bucket and distribution id are hardcoded in the workflow. Infra lives in `wellmindly-infra` (`terraform/deploy_roles.tf`).
+A merge to `main` is a production deploy; there is no PR check workflow, so run `npm run build` yourself.
 
-## Quick Start Commands
+## Env vars
+`VITE_API_URL` (falls back to localhost:5000 in dev, `https://api.wellmindly.com/api` in a production build), `VITE_GA_MEASUREMENT_ID`. `VITE_CLARITY_PROJECT_ID` must stay empty here.
 
-```bash
-# Add your common commands here
-```
-
----
-
-**Last Updated**: 2026-08-29
-**Optimized with**: [Claude Token Optimizer](https://github.com/nadimtuhin/claude-token-optimizer)
+## Gotchas
+- Auth: password login to `/auth/login` with role ADMIN; JWT (7 days) in `localStorage['admin_token']`; role checked client-side from the token payload (ADMIN, SUPER_ADMIN). A 401 signs out except on `/v1/admin` calls, where an expired token only produces error toasts.
+- Several admin workflows are browser-local only: partnership stages and notes, counselor stages, general-contact status, and the moderation audit log live in `localStorage` (`wellmindly_*` keys). They are not shared between admins or devices and are lost when storage is cleared. "Counselor" and "Crisis" escalation buttons only write that local log; they notify nobody.
+- Master calendar falls back to a guessed Jitsi room when a session has no `meetingLink`; real links come from the backend.
+- Seed/demo data and the Policy Guide copy contain words that are banned in product copy (journey, wellness, mental health). Do not add more.
+- Port 5177 is fixed; the backend allows `https://*.wellmindly.com` and `http://localhost:<any>` origins only (use `localhost`, not `127.0.0.1`, or CORS fails).
