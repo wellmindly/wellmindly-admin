@@ -900,6 +900,36 @@ function switchTab(tabName) {
 window.switchTab = switchTab;
 
 
+const SESSION_EXPIRED_MESSAGE = 'Your session expired, please sign in again.';
+
+// Clears the stored token, tears down the console and shows the login screen
+// with the expiry message. Safe to call from several failing requests at once.
+function handleSessionExpired() {
+  if (state.token) {
+    state.token = null;
+    localStorage.removeItem('admin_token');
+    destroyAllCharts();
+  }
+  const loginError = document.getElementById('login-error');
+  const errorMessage = document.getElementById('error-message');
+  if (loginError && errorMessage) {
+    errorMessage.textContent = SESSION_EXPIRED_MESSAGE;
+    loginError.classList.remove('hidden');
+  }
+  checkAuthentication();
+}
+
+// Only https: meeting links may reach an href; anything else falls back.
+function safeMeetingUrl(url, fallback) {
+  try {
+    if (new URL(url).protocol === 'https:') return url;
+  } catch { /* not a URL */ }
+  return fallback;
+}
+function roomLinkFor(s) {
+  return safeMeetingUrl(s.meetingLink, `https://meet.jit.si/wellmindly-counseling-${(s.id || '').slice(0, 8)}`);
+}
+
 // Fetch helpers
 // apiRequest throws on any failure (network, non-2xx, expired session) with the
 // server's error message, so mutating actions can report what really happened.
@@ -920,11 +950,12 @@ async function apiRequest(endpoint, options = {}) {
     throw new Error('Cannot reach the WellMindly API. Check your connection and try again.');
   }
 
-  if (response.status === 401 && !endpoint.includes('/v1/admin')) {
-    state.token = null;
-    localStorage.removeItem('admin_token');
-    checkAuthentication();
-    throw new Error('Your admin session has expired. Please sign in again.');
+  // Any 401 means the token is expired or invalid: sign out and return to login.
+  // 403 (forbidden) is a permission problem, not a session problem, so it falls
+  // through to the normal error path below.
+  if (response.status === 401) {
+    handleSessionExpired();
+    throw new Error(SESSION_EXPIRED_MESSAGE);
   }
 
   if (!response.ok) {
@@ -5161,7 +5192,7 @@ function renderMasterCalendar() {
 
       const counselorUser = s.counselor?.user;
       const counselorName = counselorUser ? formatCounselorDisplayName(counselorUser, s.counselor?.credentials) : (s.counselor?.name ? formatCounselorDisplayName(s.counselor, s.counselor?.credentials) : 'Assigned Counselor');
-      const roomLink = s.meetingLink || `https://meet.jit.si/wellmindly-counseling-${(s.id || '').slice(0, 8)}`;
+      const roomLink = roomLinkFor(s);
 
       let statusBadge = '';
       if (s.status === 'IN_PROGRESS') {
@@ -5213,7 +5244,7 @@ function renderMasterCalendar() {
             <button class="btn-view-details" onclick="openAppointmentModal('${s.id}')" style="flex: 1; justify-content: center; font-size: 11.5px;">
               <i class="bx bx-detail"></i> Inspect Details
             </button>
-            <a href="${roomLink}" target="_blank" class="btn-view-details" style="background: rgba(5, 149, 157, 0.2); border-color: rgba(5, 149, 157, 0.4); color: #2dd4bf; text-decoration: none; display: inline-flex; align-items: center; padding: 6px 10px;" title="Launch Telehealth Video Room">
+            <a href="${escapeHtml(roomLink)}" target="_blank" class="btn-view-details" style="background: rgba(5, 149, 157, 0.2); border-color: rgba(5, 149, 157, 0.4); color: #2dd4bf; text-decoration: none; display: inline-flex; align-items: center; padding: 6px 10px;" title="Launch Telehealth Video Room">
               <i class="bx bx-video"></i>
             </a>
             <button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 6px 10px;" title="Reschedule Session">
@@ -5235,7 +5266,7 @@ function renderMasterCalendar() {
       const studentEmail = s.student?.email || 'N/A';
       const counselorUser = s.counselor?.user;
       const counselorName = counselorUser ? formatCounselorDisplayName(counselorUser, s.counselor?.credentials) : (s.counselor?.name ? formatCounselorDisplayName(s.counselor, s.counselor?.credentials) : 'Assigned Counselor');
-      const roomLink = s.meetingLink || `https://meet.jit.si/wellmindly-counseling-${(s.id || '').slice(0, 8)}`;
+      const roomLink = roomLinkFor(s);
 
       let statusBadge = '';
       if (s.status === 'IN_PROGRESS') {
@@ -5258,7 +5289,7 @@ function renderMasterCalendar() {
         <td><span style="font-size: 12px; color: #cbd5e1;">${formatDateString(s.startTime)} ${new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></td>
         <td>${statusBadge}</td>
         <td>
-          <a href="${roomLink}" target="_blank" style="color: #2dd4bf; text-decoration: none; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">
+          <a href="${escapeHtml(roomLink)}" target="_blank" style="color: #2dd4bf; text-decoration: none; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">
             <i class="bx bx-video"></i> ${(s.id || '').slice(0, 8)}
           </a>
         </td>
@@ -5288,7 +5319,7 @@ window.openAppointmentModal = function(sessionId) {
   const counselorUser = session.counselor?.user;
   const counselorName = counselorUser ? formatCounselorDisplayName(counselorUser, session.counselor?.credentials) : (session.counselor?.name ? formatCounselorDisplayName(session.counselor, session.counselor?.credentials) : 'Assigned Counselor');
   const counselorEmail = counselorUser?.email || session.counselor?.email || 'N/A';
-  const roomLink = session.meetingLink || `https://meet.jit.si/wellmindly-counseling-${(session.id || '').slice(0, 8)}`;
+  const roomLink = roomLinkFor(session);
 
   const nameEl = document.getElementById('app-modal-student-name');
   const emailEl = document.getElementById('app-modal-student-email');
@@ -6148,7 +6179,7 @@ window.exportSessionsCSV = async function() {
       s.startTime ? new Date(s.startTime).toISOString() : 'N/A',
       s.endTime ? new Date(s.endTime).toISOString() : 'N/A',
       s.status || 'CONFIRMED',
-      s.meetingLink || `https://meet.jit.si/wellmindly-counseling-${(s.id || '').slice(0, 8)}`,
+      roomLinkFor(s),
       s.cancellationReason || '',
       s.createdAt ? formatDateString(s.createdAt) : 'N/A'
     ];
