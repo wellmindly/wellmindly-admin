@@ -1028,6 +1028,7 @@ async function loadDashboardData() {
   if (counsContactsData) state.counselorContacts = counsContactsData.requests || counsContactsData.data || [];
   if (uniContactsData) state.universityContacts = uniContactsData.requests || uniContactsData.data || [];
   if (counselorsData && counselorsData.data) state.counselors = counselorsData.data;
+  updateCounselorAppKpis();
 
   renderOverview();
   renderStudentsTable();
@@ -1966,6 +1967,7 @@ function renderPaginationControls(elementId, currentPage, totalPages, onPageChan
   // Previous page
   const prevBtn = document.createElement('button');
   prevBtn.className = 'btn-page';
+  prevBtn.setAttribute('aria-label', 'Previous page');
   prevBtn.disabled = currentPage === 1;
   prevBtn.innerHTML = '<i class="bx bx-chevron-left"></i>';
   prevBtn.addEventListener('click', () => onPageChange(currentPage - 1));
@@ -1996,6 +1998,8 @@ function renderPaginationControls(elementId, currentPage, totalPages, onPageChan
       const pageBtn = document.createElement('button');
       pageBtn.className = `btn-page ${p === currentPage ? 'active' : ''}`;
       pageBtn.textContent = p;
+      pageBtn.setAttribute('aria-label', `Page ${p}`);
+      if (p === currentPage) pageBtn.setAttribute('aria-current', 'page');
       pageBtn.addEventListener('click', () => onPageChange(p));
       container.appendChild(pageBtn);
     }
@@ -2004,6 +2008,7 @@ function renderPaginationControls(elementId, currentPage, totalPages, onPageChan
   // Next page
   const nextBtn = document.createElement('button');
   nextBtn.className = 'btn-page';
+  nextBtn.setAttribute('aria-label', 'Next page');
   nextBtn.disabled = currentPage === totalPages;
   nextBtn.innerHTML = '<i class="bx bx-chevron-right"></i>';
   nextBtn.addEventListener('click', () => onPageChange(currentPage + 1));
@@ -2999,6 +3004,18 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
   });
 }
 
+// Counselor Apps KPI cards. Pending, Verified and Active Staff all come from the
+// same counselor directory data (state.counselors) that Overview and the
+// Directory use, so the numbers cannot disagree. Verified = approved counselors
+// (ACTIVE or SUSPENDED); Pending = still UNDER_REVIEW; Active = ACTIVE.
+function updateCounselorAppKpis() {
+  const counselors = Array.isArray(state.counselors) ? state.counselors : [];
+  const set = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
+  set('kpi-counselor-apps-pending', counselors.filter(c => c.status === 'UNDER_REVIEW').length);
+  set('kpi-counselor-apps-verified', counselors.filter(c => c.status === 'ACTIVE' || c.status === 'SUSPENDED').length);
+  set('kpi-counselor-apps-active', counselors.filter(c => c.status === 'ACTIVE').length);
+}
+
 async function fetchCounselorContacts() {
   const data = await apiFetch(`/contacts/counselor?page=${pagState.counselorContacts.page}&limit=${pagState.counselorContacts.pageSize}`);
   if (data && data.requests) {
@@ -3015,13 +3032,9 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
   // Update Applications KPI Strip
   const allApps = state.counselorContacts || [];
   const kpiTotal = document.getElementById('kpi-counselor-apps-total');
-  const kpiPending = document.getElementById('kpi-counselor-apps-pending');
-  const kpiVerified = document.getElementById('kpi-counselor-apps-verified');
-  const kpiActive = document.getElementById('kpi-counselor-apps-active');
 
-  if (kpiTotal) kpiTotal.textContent = allApps.length;
-  if (kpiPending) kpiPending.textContent = allApps.filter(a => !(a.credentials || '').toLowerCase().includes('licensed')).length;
-  if (kpiVerified) kpiVerified.textContent = allApps.filter(a => (a.credentials || '').toLowerCase().includes('licensed') || (a.credentials || '').toLowerCase().includes('psychologist') || (a.credentials || '').toLowerCase().includes('lcsw')).length;
+  if (kpiTotal) kpiTotal.textContent = totalCount;
+  updateCounselorAppKpis();
 
   const q = searchState.counselorContacts.toLowerCase().trim();
   const cat = filterState.counselorContacts.category;
@@ -4297,11 +4310,11 @@ function renderFlaggedQueue() {
               </button>
             </div>
             <div style="display: flex; gap: 4px;">
-              <button onclick="escalateModeration('note', '${note.id}', 'counselor', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Mark for counselor follow-up (local log only)">
-                <i class="bx bx-user-voice"></i> Counselor
+              <button onclick="escalateModeration('note', '${note.id}', 'counselor', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Saves a note in this browser only. Does not notify the counselor team.">
+                <i class="bx bx-user-voice"></i> Note: Counselor
               </button>
-              <button onclick="escalateModeration('note', '${note.id}', 'crisis', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Record a crisis escalation (local log only, does not alert anyone)">
-                <i class="bx bx-shield-quarter"></i> Crisis
+              <button onclick="escalateModeration('note', '${note.id}', 'crisis', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Saves a note in this browser only. Does not alert anyone or send help.">
+                <i class="bx bx-shield-quarter"></i> Note: Crisis
               </button>
             </div>
           </div>
@@ -4364,11 +4377,11 @@ function renderFlaggedQueue() {
               </button>
             </div>
             <div style="display: flex; gap: 4px;">
-              <button onclick="escalateModeration('reply', '${reply.id}', 'counselor', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Mark for counselor follow-up (local log only)">
-                <i class="bx bx-user-voice"></i> Counselor
+              <button onclick="escalateModeration('reply', '${reply.id}', 'counselor', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Saves a note in this browser only. Does not notify the counselor team.">
+                <i class="bx bx-user-voice"></i> Note: Counselor
               </button>
-              <button onclick="escalateModeration('reply', '${reply.id}', 'crisis', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Record a crisis escalation (local log only, does not alert anyone)">
-                <i class="bx bx-shield-quarter"></i> Crisis
+              <button onclick="escalateModeration('reply', '${reply.id}', 'crisis', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Saves a note in this browser only. Does not alert anyone or send help.">
+                <i class="bx bx-shield-quarter"></i> Note: Crisis
               </button>
             </div>
           </div>
@@ -4417,7 +4430,7 @@ window.escalateModeration = async function(type, itemId, level, contentExcerpt =
       id: 'aud_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       itemType: type.toUpperCase(),
       contentExcerpt: (contentExcerpt || 'Flagged message').slice(0, 80) + '...',
-      action: 'Counselor Referral Assigned',
+      action: 'Counselor follow-up noted (local only)',
       note: `Marked for counselor follow-up for peer "${authorNick || 'Anonymous'}" (local record only; no one was notified).`,
       resolvedAt: new Date().toISOString()
     };
@@ -4433,7 +4446,7 @@ window.escalateModeration = async function(type, itemId, level, contentExcerpt =
     const isConfirmed = await confirmDialog({
       title: `Crisis escalation for "${authorNick}"`,
       message: 'This records the escalation in this browser\'s moderation log only. It does NOT alert anyone or dispatch emergency resources.\n\nAfter confirming, follow the crisis escalation procedure in the Policy Guide and contact the on-call counselor / emergency services yourself.',
-      confirmText: 'Record Escalation',
+      confirmText: 'Save Local Note',
       danger: true,
       icon: 'bx-error-alt'
     });
@@ -4443,7 +4456,7 @@ window.escalateModeration = async function(type, itemId, level, contentExcerpt =
       id: 'aud_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       itemType: type.toUpperCase(),
       contentExcerpt: (contentExcerpt || 'Distress message').slice(0, 80) + '...',
-      action: 'EMERGENCY CRISIS ESCALATION',
+      action: 'Crisis noted (local only, no alert sent)',
       note: `Crisis escalation recorded for peer "${authorNick}" (local record only; manual follow-up required).`,
       resolvedAt: new Date().toISOString()
     };
@@ -4572,8 +4585,7 @@ async function fetchAdminCounselors() {
   state.counselors = counselors;
 
   // Update active staff KPI count
-  const kpiActive = document.getElementById('kpi-counselor-apps-active');
-  if (kpiActive) kpiActive.textContent = counselors.filter(c => c.status === 'ACTIVE').length;
+  updateCounselorAppKpis();
 
   if (counselors.length === 0) {
     tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-20 text-secondary" style="padding: 32px; color: rgba(255,255,255,0.4);">No counselors provisioned yet. Click "Invite New Counselor" to begin.</td></tr>`;
@@ -5002,6 +5014,7 @@ async function fetchAdminMasterCalendar() {
     const counsRes = await apiFetch('/v1/admin/counselors?limit=100');
     if (counsRes && counsRes.data) {
       state.counselors = counsRes.data;
+      updateCounselorAppKpis();
     }
   } catch (e) {
     console.warn('Could not fetch counselors for calendar:', e);
@@ -5346,6 +5359,10 @@ window.openAppointmentModal = function(sessionId) {
       badgeContainer.innerHTML = `<span class="badge-status verified"><i class='bx bx-check-circle'></i> Completed</span>`;
     } else if (session.status === 'CANCELLED_BY_STUDENT' || session.status === 'CANCELLED_BY_COUNSELOR') {
       badgeContainer.innerHTML = `<span class="badge-role" style="background: rgba(239, 68, 68, 0.2); color: #f87171;"><i class='bx bx-x'></i> Cancelled</span>`;
+    } else if (session.status === 'NO_SHOW') {
+      badgeContainer.innerHTML = `<span class="badge-role" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24;"><i class='bx bx-user-x'></i> No show</span>`;
+    } else if (session.status === 'PENDING') {
+      badgeContainer.innerHTML = `<span class="badge-role" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24;"><i class='bx bx-time-five'></i> Pending</span>`;
     } else {
       badgeContainer.innerHTML = `<span class="badge-role" style="background: rgba(16, 185, 129, 0.2); color: #34d399;"><i class='bx bx-calendar-check'></i> Confirmed</span>`;
     }
@@ -5354,6 +5371,11 @@ window.openAppointmentModal = function(sessionId) {
   if (notesEl) {
     notesEl.textContent = session.cancellationReason || 'Standard clinical consultation encounter.';
   }
+
+  // Cancel and Reschedule only make sense for sessions that have not happened yet.
+  const isUpcoming = ['PENDING', 'CONFIRMED'].includes(session.status);
+  document.getElementById('btn-modal-cancel-session')?.classList.toggle('hidden', !isUpcoming);
+  document.getElementById('btn-modal-reschedule-session')?.classList.toggle('hidden', !isUpcoming);
 
   document.getElementById('modal-appointment-detail')?.classList.remove('hidden');
 };

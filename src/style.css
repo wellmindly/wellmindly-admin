@@ -2757,6 +2757,23 @@ body {
   .header-breadcrumbs {
     display: none;
   }
+
+  /* The fixed 72px header clipped the wrapped title and subtitle at 375px. */
+  .top-header {
+    height: auto;
+    min-height: 72px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .header-title-area {
+    min-width: 0;
+  }
+
+  .header-title-area h2 {
+    font-size: 18px;
+    line-height: 1.25;
+  }
   
   .refresh-indicator {
     font-size: 10.5px;
