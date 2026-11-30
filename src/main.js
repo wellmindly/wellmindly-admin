@@ -1107,7 +1107,7 @@ function renderUrgentActivityFeed(criticalCount) {
       type: 'critical',
       icon: 'bx-error-alt',
       title: `${criticalCount} Severe Distress Alert${criticalCount > 1 ? 's' : ''}`,
-      meta: 'PHQ-9 / GAD-7 screening thresholds flagged',
+      meta: 'Quiz results flagged as severe or high distress',
       tab: 'students',
       actionText: 'Review Students'
     });
@@ -1919,7 +1919,7 @@ function exportStudentDossier() {
   // 2. Clinical Screenings
   quizzes.forEach(q => {
     const title = q.quiz?.title || 'Clinical Assessment';
-    const cat = q.quiz?.category || 'Mental Health';
+    const cat = q.quiz?.category || 'General';
     let classification = 'Completed';
     if (q.feedback?.headline) {
       classification = q.feedback.headline;
@@ -3610,7 +3610,7 @@ function openInquiryDetails(type, id) {
       { label: 'Official Role / Title', value: item?.role },
       { label: 'Official Institutional Email', value: item?.email },
       { label: 'Phone Number', value: item?.phone || 'Not provided' },
-      { label: 'Campus Wellness Requirements & Message', value: item?.message, isTextarea: true },
+      { label: 'Campus Requirements & Message', value: item?.message, isTextarea: true },
       { label: 'Inquiry Submitted', value: formatDateString(item?.createdAt) + ' ' + new Date(item?.createdAt).toLocaleTimeString() }
     ];
   } else if (type === 'counselor') {
@@ -3704,7 +3704,7 @@ function openInquiryDetails(type, id) {
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
         <div>
           <span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 6px;">
-            <i class='bx bx-git-branch' style="color: ${stageColors[currentStage] || '#c084fc'};"></i> Onboarding Journey Stage
+            <i class='bx bx-git-branch' style="color: ${stageColors[currentStage] || '#c084fc'};"></i> Onboarding Stage
           </span>
           ${item.stageUpdatedAt ? `<span style="font-size: 10.5px; color: rgba(255,255,255,0.4);">Updated: ${formatDateString(item.stageUpdatedAt)}</span>` : ''}
         </div>
@@ -4607,7 +4607,7 @@ async function fetchAdminCounselors() {
             </div>
           </div>
         </td>
-        <td><span class="badge-credentials" style="font-size: 11px; padding: 3px 8px;">${escapeHtml(c.credentials || 'General Wellness')}</span></td>
+        <td><span class="badge-credentials" style="font-size: 11px; padding: 3px 8px;">${escapeHtml(c.credentials || 'General Counseling')}</span></td>
         <td><span style="font-size: 12px; font-weight: 600; color: hsl(var(--text-secondary));"><i class="bx bx-globe" style="margin-right: 4px;"></i>${escapeHtml(c.user?.timezone || 'UTC')}</span></td>
         <td>
           <span class="status-chip ${c.status === 'ACTIVE' ? 'green' : 'amber'}"><span class="dot"></span> ${c.status}</span>
@@ -5066,7 +5066,7 @@ function renderCounselorAvailabilitySlots() {
       return {
         name,
         role: c.credentials || 'Clinical Counselor',
-        special: c.specializations?.join(' & ') || (u?.email || 'Student Wellness'),
+        special: c.specializations?.join(' & ') || (u?.email || 'Student Support'),
         avatarUrl: c.avatarUrl || null,
         booked,
         total,
@@ -6053,7 +6053,7 @@ function downloadCSV(filename, headers, rows) {
 window.exportDashboardSummaryCSV = async function() {
   const m = state.metrics || {};
   const rows = [
-    ['Clinical Screening', 'Total Assessments Administered', m.totalQuizzes || state.quizzes?.length || 0, 'Completed PHQ/GAD/Wellbeing', new Date().toISOString()],
+    ['Quizzes & Check-ins', 'Total Assessments Administered', m.totalQuizzes || state.quizzes?.length || 0, 'Completed quizzes and check-ins', new Date().toISOString()],
     ['Clinical Screening', 'Severe Distress / Crisis Alerts', m.severeQuizzes || 0, 'Critical intervention threshold', new Date().toISOString()],
     ['Student Registry', 'Registered Students', m.totalStudents || state.students?.length || 0, 'Enrolled student accounts', new Date().toISOString()],
     ['Counselor Network', 'Active Clinical Counselors', (state.counselors || []).filter(c => c.status === 'ACTIVE').length, 'Active telehealth providers', new Date().toISOString()],
@@ -6151,7 +6151,7 @@ window.exportCounselorApplicationsCSV = async function() {
       c.stageUpdatedAt ? formatDateString(c.stageUpdatedAt) : (c.createdAt ? formatDateString(c.createdAt) : 'N/A')
     ];
   });
-  downloadCSV('wellmindly-counselor-onboarding-applications', ['Application ID', 'Applicant Name', 'Email Address', 'Phone Number', 'Credentials / Licenses', 'Experience Summary', 'Cover Note', 'Onboarding Journey Stage', 'Submitted Date', 'Stage Updated At'], rows);
+  downloadCSV('wellmindly-counselor-onboarding-applications', ['Application ID', 'Applicant Name', 'Email Address', 'Phone Number', 'Credentials / Licenses', 'Experience Summary', 'Cover Note', 'Onboarding Stage', 'Submitted Date', 'Stage Updated At'], rows);
 };
 
 // 5. Counselor Directory CSV
@@ -6169,7 +6169,7 @@ window.exportCounselorsCSV = async function() {
     c.id,
     formatCounselorDisplayName(c.user, c.credentials),
     c.user?.email || 'N/A',
-    c.credentials || 'General Wellness',
+    c.credentials || 'General Counseling',
     Array.isArray(c.specializations) ? c.specializations.join('; ') : (c.specializations || 'N/A'),
     c.status || 'ACTIVE',
     c.user?.timezone || 'UTC',

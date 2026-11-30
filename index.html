@@ -224,7 +224,7 @@
                 <div class="kpi-data">
                   <h3>Total Assessments</h3>
                   <p class="kpi-value" id="kpi-submissions">-</p>
-                  <p class="kpi-meta"><i class="bx bx-data"></i> PHQ-9, GAD-7 & check-ins</p>
+                  <p class="kpi-meta"><i class="bx bx-data"></i> Quizzes & check-ins</p>
                 </div>
               </div>
 
@@ -704,7 +704,7 @@
                 <div class="kpi-data">
                   <h3>Key Personnel</h3>
                   <p class="kpi-value" id="kpi-uni-leads">0</p>
-                  <p class="kpi-meta text-secondary">Deans & Wellness Directors</p>
+                  <p class="kpi-meta text-secondary">Deans & Student Support Leads</p>
                 </div>
               </div>
             </div>
@@ -1586,7 +1586,7 @@
               <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.08);">
                 <div style="background: rgba(0,0,0,0.25); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
                   <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Data Privacy</div>
-                  <div style="font-size: 13px; font-weight: 700; color: #38bdf8; margin-top: 2px;">FERPA & HIPAA Aligned</div>
+                  <div style="font-size: 13px; font-weight: 700; color: #38bdf8; margin-top: 2px;">Encrypted database</div>
                 </div>
                 <div style="background: rgba(0,0,0,0.25); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
                   <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Emergency Triage</div>
@@ -1607,11 +1607,11 @@
             <div class="filter-bar glass-card" style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 24px;">
               <div class="search-box" style="flex: 1; min-width: 280px;">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-policy-guide" placeholder="Search policies by keyword (e.g. FERPA, 24-hr, suicide, moderation, ethics, confidentiality)..." />
+                <input type="text" id="search-policy-guide" placeholder="Search policies by keyword (e.g. privacy, 24-hr, suicide, moderation, ethics, confidentiality)..." />
               </div>
               <div id="policy-category-filters" style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button type="button" class="btn-primary small policy-filter-btn" data-category="all" style="font-size: 11.5px; padding: 7px 12px;">All Policies (6)</button>
-                <button type="button" class="btn-secondary small policy-filter-btn" data-category="privacy" style="font-size: 11.5px; padding: 7px 12px;">Privacy & FERPA</button>
+                <button type="button" class="btn-secondary small policy-filter-btn" data-category="privacy" style="font-size: 11.5px; padding: 7px 12px;">Privacy</button>
                 <button type="button" class="btn-secondary small policy-filter-btn" data-category="crisis" style="font-size: 11.5px; padding: 7px 12px;">Emergency Escalation</button>
                 <button type="button" class="btn-secondary small policy-filter-btn" data-category="ethics" style="font-size: 11.5px; padding: 7px 12px;">Counselor Ethics</button>
                 <button type="button" class="btn-secondary small policy-filter-btn" data-category="sessions" style="font-size: 11.5px; padding: 7px 12px;">Session Booking</button>
@@ -1623,7 +1623,7 @@
             <!-- Policy Cards Container -->
             <div id="policy-cards-grid" style="display: flex; flex-direction: column; gap: 20px;">
 
-              <!-- POLICY 1: Student Data Privacy & FERPA Compliance -->
+              <!-- POLICY 1: Student Data Privacy -->
               <div class="glass-card policy-item-card" data-category="privacy" style="padding: 24px; border-left: 4px solid #38bdf8;">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
                   <div style="display: flex; align-items: center; gap: 12px;">
@@ -1631,20 +1631,20 @@
                       <i class="bx bxs-lock-alt"></i>
                     </span>
                     <div>
-                      <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: white;">1. Student Data Privacy & FERPA / HIPAA Compliance Standard</h4>
+                      <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: white;">1. Student Data Privacy Standard</h4>
                       <span style="font-size: 11.5px; color: #94a3b8;">Section 101 • Institutional Security & Student Rights</span>
                     </div>
                   </div>
-                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 11px; padding: 4px 10px; border-radius: 8px;">Mandatory Compliance</span>
+                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 11px; padding: 4px 10px; border-radius: 8px;">Privacy Standard</span>
                 </div>
                 <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6; space-y: 10px;">
                   <p style="margin-top: 0;">
-                    <strong>Core Principle:</strong> All student psychological screening scores, clinical check-ins, journal entries, and counselor appointment histories constitute strictly confidential educational and wellness records under FERPA regulations and HIPAA privacy frameworks.
+                    <strong>Core Principle:</strong> All student quiz scores, check-ins, journal entries, and counselor appointment histories are confidential student records. Access them only when needed to support a student.
                   </p>
                   <ul style="margin: 10px 0 14px 20px; padding: 0;">
-                    <li style="margin-bottom: 6px;"><strong>Encryption Standard:</strong> All data is encrypted at rest using AES-256 and in-flight over TLS 1.3. Raw database connections require SSL certificate verification.</li>
+                    <li style="margin-bottom: 6px;"><strong>Encryption Standard:</strong> The production database is encrypted at rest (AWS RDS with a KMS key), and the console and API are served over HTTPS.</li>
                     <li style="margin-bottom: 6px;"><strong>Anonymity in Peer Spaces:</strong> In TalkMindly peer spaces, student real names and institutional IDs are strictly decoupled. System-generated pseudonyms protect user privacy.</li>
-                    <li style="margin-bottom: 6px;"><strong>Role-Based Access Control:</strong> Counselors may only view records for students with active or scheduled appointments. General campus administrators cannot view clinical assessment answer sheets.</li>
+                    <li style="margin-bottom: 6px;"><strong>Role-Based Access Control:</strong> Counselors may only view records for students with active or scheduled appointments.</li>
                     <li style="margin-bottom: 6px;"><strong>Right to Erasure & Export:</strong> Students hold the right to export longitudinal records or submit an account anonymization request via support.</li>
                   </ul>
                   <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
@@ -1670,7 +1670,7 @@
                 </div>
                 <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
                   <p style="margin-top: 0;">
-                    <strong>Trigger Criteria:</strong> Any student assessment scoring <code>PHQ-9 Question 9 ≥ 1</code> (thoughts of self-harm or suicide), or any TalkMindly message containing suicidal intent, triggers immediate systemic crisis escalation.
+                    <strong>Trigger Criteria:</strong> Any TalkMindly message that the safety check flags as crisis content is held for review and appears in the Safety Queue.
                   </p>
                   <ul style="margin: 10px 0 14px 20px; padding: 0;">
                     <li style="margin-bottom: 6px;"><strong>Immediate Client Interruption:</strong> The student UI immediately renders the Emergency Crisis Modal with 1-click links to the 988 Suicide & Crisis Lifeline (call/text 988), Crisis Text Line (text HOME to 741741), and campus security dispatch.</li>
@@ -1701,7 +1701,7 @@
                 </div>
                 <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
                   <p style="margin-top: 0;">
-                    <strong>Scope & Qualification:</strong> All practicing WellMindly therapists must hold valid state licensure (e.g. LCSW, LMFT, LPC, PsyD, PhD, MD) or verified professional mental health coaching certification.
+                    <strong>Scope & Qualification:</strong> All practicing WellMindly therapists must hold valid state licensure (e.g. LCSW, LMFT, LPC, PsyD, PhD, MD) or verified professional counseling certification.
                   </p>
                   <ul style="margin: 10px 0 14px 20px; padding: 0;">
                     <li style="margin-bottom: 6px;"><strong>Mandatory Documentation:</strong> Counselors must submit objective, confidential post-session evaluations in the Counselor Portal within 24 hours of session completion.</li>
@@ -1736,7 +1736,7 @@
                   </p>
                   <ul style="margin: 10px 0 14px 20px; padding: 0;">
                     <li style="margin-bottom: 6px;"><strong>24-Hour Cancellation Policy:</strong> Students or counselors may reschedule or cancel appointments up to 24 hours prior to scheduled start time without restriction.</li>
-                    <li style="margin-bottom: 6px;"><strong>Late Cancellations (&lt;24 hours):</strong> Recorded as a Late Cancellation event. Repeated occurrences (&gt;2 per academic semester) trigger an automatic wellness advisor review.</li>
+                    <li style="margin-bottom: 6px;"><strong>Late Cancellations (&lt;24 hours):</strong> Recorded as a Late Cancellation event. Repeated occurrences (&gt;2 per academic semester) trigger an automatic support review.</li>
                     <li style="margin-bottom: 6px;"><strong>No-Show Protocol:</strong> Counselors remain in the video waiting room for 15 minutes. If student fails to join, the session is archived as NO_SHOW and an automated welfare outreach email is dispatched.</li>
                     <li style="margin-bottom: 6px;"><strong>Admin Reassignment Authority:</strong> Super Admins possess full authority to reassign appointments in the Master Calendar across active, verified counselors in event of clinical emergencies.</li>
                   </ul>
