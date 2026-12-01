@@ -5637,6 +5637,7 @@ function renderMasterCalendar() {
       const counselorName = counselorUser ? formatCounselorDisplayName(counselorUser, s.counselor?.credentials) : (s.counselor?.name ? formatCounselorDisplayName(s.counselor, s.counselor?.credentials) : 'Assigned Counselor');
       const roomLink = roomLinkFor(s);
 
+      const canReschedule = ['PENDING', 'CONFIRMED'].includes(s.status);
       let statusBadge = '';
       if (s.status === 'IN_PROGRESS') {
         statusBadge = `<span class="status-chip teal"><span class="dot"></span> In Progress</span>`;
@@ -5690,9 +5691,9 @@ function renderMasterCalendar() {
             <a href="${escapeHtml(roomLink)}" target="_blank" class="btn-view-details" style="background: rgba(5, 149, 157, 0.2); border-color: rgba(5, 149, 157, 0.4); color: #2dd4bf; text-decoration: none; display: inline-flex; align-items: center; padding: 6px 10px;" title="Launch Telehealth Video Room">
               <i class="bx bx-video"></i>
             </a>
-            <button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 6px 10px;" title="Reschedule Session">
+            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 6px 10px;" title="Reschedule Session">
               <i class="bx bx-calendar-edit"></i>
-            </button>
+            </button>` : ''}
           </div>
         </div>
       `;
@@ -5711,6 +5712,7 @@ function renderMasterCalendar() {
       const counselorName = counselorUser ? formatCounselorDisplayName(counselorUser, s.counselor?.credentials) : (s.counselor?.name ? formatCounselorDisplayName(s.counselor, s.counselor?.credentials) : 'Assigned Counselor');
       const roomLink = roomLinkFor(s);
 
+      const canReschedule = ['PENDING', 'CONFIRMED'].includes(s.status);
       let statusBadge = '';
       if (s.status === 'IN_PROGRESS') {
         statusBadge = `<span class="badge-role" style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); font-size: 11px;">In Progress</span>`;
@@ -5739,7 +5741,7 @@ function renderMasterCalendar() {
         <td class="text-right">
           <div style="display: flex; gap: 6px; justify-content: flex-end;">
             <button class="btn-view-details" onclick="openAppointmentModal('${s.id}')">Inspect</button>
-            <button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8;">Move</button>
+            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8;">Move</button>` : ''}
             <button class="btn-view-details" onclick="deleteSessionAdmin('${s.id}')" title="Remove session" aria-label="Remove session" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
           </div>
         </td>
