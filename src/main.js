@@ -59,6 +59,16 @@ const state = {
   dualFeedback: { studentToCounselor: [], counselorToStudent: [] },
   activeDualTab: 'student',
   masterCalendarSessions: [],
+  masterCalendarTotal: null,
+  masterCalendarFiltered: false,
+  calendarAnalytics: null,
+  calendarUpcomingSessions: null,
+  calendarWeekSessions: [],
+  studentsTotal: null,
+  studentsView: null,
+  allStudents: null,
+  quizSubmissions: { items: [], total: 0 },
+  overviewCounts: { talkFlagged: null, activeCounselors: null, counselorApps: { total: 0, pending: 0, more: false, latest: null }, universityRequests: { total: 0, pending: 0, more: false, latest: null } },
   calendarLayout: 'cards',
   activeAppointment: null,
   
@@ -94,11 +104,12 @@ const state = {
 const pagState = {
   students: { page: 1, pageSize: 25 },
   feedbacks: { page: 1, pageSize: 5 },
-  qdSubmissions: { page: 1, pageSize: 5 },
+  qdSubmissions: { page: 1, pageSize: 25 },
   studentHistory: { page: 1, pageSize: 4 },
   universityContacts: { page: 1, pageSize: 5 },
   counselorContacts: { page: 1, pageSize: 5 },
-  generalContacts: { page: 1, pageSize: 15 }
+  generalContacts: { page: 1, pageSize: 15 },
+  masterCalendar: { page: 1, pageSize: 25 }
 };
 
 const searchState = {
@@ -124,7 +135,7 @@ const filterState = {
   counselorContacts: { category: '' },
   universityContacts: { stage: '' },
   generalContacts: { status: '' },
-  masterCalendar: { status: '' }
+  masterCalendar: { status: '', scope: 'upcoming' }
 };
 
 // Remove every toast on screen (e.g. a failed-login toast must not outlive a successful login).
@@ -416,23 +427,31 @@ function setupEventHandlers() {
     });
   }
 
-  // Search input: Students Tab
+  // Search input: Students Tab (sent to the server after a short pause)
   const searchStudent = document.getElementById('search-student');
+  const reloadStudents = debounce(() => fetchStudentsPage());
   if (searchStudent) {
     searchStudent.addEventListener('input', (e) => {
       searchState.students = e.target.value;
       pagState.students.page = 1;
-      renderStudentsTable();
+      reloadStudents();
     });
   }
 
-  // University Filter: Students Tab
+  // University Filter: Students Tab (the list of universities covers every student)
   const filterStudentUni = document.getElementById('filter-student-university');
   if (filterStudentUni) {
+    const loadUniversities = async () => {
+      if (state.allStudents) return;
+      const all = await fetchAllRows('/admin/students', '', r => r.students || []);
+      if (all) { state.allStudents = all; populateStudentUniversityFilter(); }
+    };
+    filterStudentUni.addEventListener('focus', loadUniversities);
+    filterStudentUni.addEventListener('mousedown', loadUniversities);
     filterStudentUni.addEventListener('change', (e) => {
       filterState.students.university = e.target.value;
       pagState.students.page = 1;
-      renderStudentsTable();
+      fetchStudentsPage();
     });
   }
 
@@ -442,7 +461,7 @@ function setupEventHandlers() {
     filterStudentRisk.addEventListener('change', (e) => {
       filterState.students.risk = e.target.value;
       pagState.students.page = 1;
-      renderStudentsTable();
+      fetchStudentsPage();
     });
   }
 
@@ -517,10 +536,11 @@ function setupEventHandlers() {
   // Search input: Quiz Drilldown Submissions
   const searchQd = document.getElementById('search-qd-submissions');
   if (searchQd) {
+    const reloadSubmissions = debounce(() => fetchQuizSubmissionsPage());
     searchQd.addEventListener('input', (e) => {
       searchState.qdSubmissions = e.target.value;
       pagState.qdSubmissions.page = 1;
-      renderQuizSubmissionsTable();
+      reloadSubmissions();
     });
   }
 
@@ -530,7 +550,7 @@ function setupEventHandlers() {
     filterQdSeverity.addEventListener('change', (e) => {
       filterState.qdSubmissions.severity = e.target.value;
       pagState.qdSubmissions.page = 1;
-      renderQuizSubmissionsTable();
+      fetchQuizSubmissionsPage();
     });
   }
 
@@ -606,9 +626,11 @@ function setupEventHandlers() {
   // Search input: Master Calendar
   const searchCalendar = document.getElementById('search-master-calendar');
   if (searchCalendar) {
+    const reloadCalendar = debounce(async () => { if (await loadCalendarList()) renderMasterCalendar(); });
     searchCalendar.addEventListener('input', (e) => {
       searchState.masterCalendar = e.target.value;
-      renderMasterCalendar();
+      pagState.masterCalendar.page = 1;
+      reloadCalendar();
     });
   }
 
@@ -617,7 +639,18 @@ function setupEventHandlers() {
   if (filterCalStatus) {
     filterCalStatus.addEventListener('change', (e) => {
       filterState.masterCalendar.status = e.target.value;
-      renderMasterCalendar();
+      pagState.masterCalendar.page = 1;
+      loadCalendarList().then(ok => { if (ok) renderMasterCalendar(); });
+    });
+  }
+
+  // Scope: Upcoming (default) | Past | All
+  const filterCalScope = document.getElementById('filter-calendar-scope');
+  if (filterCalScope) {
+    filterCalScope.addEventListener('change', (e) => {
+      filterState.masterCalendar.scope = e.target.value;
+      pagState.masterCalendar.page = 1;
+      loadCalendarList().then(ok => { if (ok) renderMasterCalendar(); });
     });
   }
 
@@ -762,8 +795,9 @@ function checkAuthentication() {
     loginContainer.classList.add('hidden');
     appContainer.classList.remove('hidden');
     setPageTitle((TAB_TITLES[state.activeTab] || TAB_TITLES.overview).breadcrumb);
-    loadDashboardData();
+    loadTab(state.activeTab || 'overview', { force: true });
   } else {
+    loadedTabs.clear();
     loginContainer.classList.remove('hidden');
     appContainer.classList.add('hidden');
     setPageTitle('Sign in');
@@ -901,45 +935,81 @@ function switchTab(tabName) {
   if (viewTitle) viewTitle.textContent = currentConfig.title;
   if (viewSubtitle) viewSubtitle.textContent = currentConfig.subtitle;
 
-  switch (tabName) {
-    case 'overview':
-      break;
-    case 'university':
-      fetchUniversityContacts();
-      break;
-    case 'moderation':
-      fetchTalkModerationData();
-      break;
-    case 'counselors':
-      fetchCounselorContacts();
-      break;
-    case 'contacts':
-      fetchGeneralContacts();
-      break;
-    case 'students':
-      break;
-    case 'quizzes':
-      break;
-    case 'feedback':
-      fetchFeedbacks();
-      break;
-    case 'dual-feedback':
-      fetchDualFeedback();
-      break;
-    case 'counselor-mgmt':
-      fetchAdminCounselors();
-      break;
-    case 'master-calendar':
-      fetchAdminMasterCalendar();
-      break;
-    case 'access-control':
-      fetchAccessControlData();
-      break;
-    case 'policies':
-      initPolicyGuide();
-      break;
-  }
+  loadTab(tabName);
 }
+
+// ── PER-TAB DATA LOADING ─────────────────────────────────────────────
+// Each tab loads its data the first time it is opened and keeps it for the
+// session. The Refresh button (and any action that changes data) reloads it.
+const loadedTabs = new Set();
+const TAB_LOADERS = {
+  overview: loadOverviewData,
+  students: fetchStudentsPage,
+  quizzes: fetchQuizzes,
+  moderation: fetchTalkModerationData,
+  university: fetchUniversityContacts,
+  counselors: fetchCounselorApps,
+  contacts: fetchGeneralContacts,
+  feedback: fetchFeedbacks,
+  'dual-feedback': fetchDualFeedback,
+  'counselor-mgmt': fetchAdminCounselors,
+  'master-calendar': fetchAdminMasterCalendar,
+  'access-control': fetchAccessControlData
+};
+
+// A failed load shows an error bar with Retry at the top of the tab (and a toast)
+// instead of a table that looks empty.
+function setTabError(tabName, failed) {
+  const pane = document.getElementById(`tab-${tabName}`);
+  if (!pane) return;
+  let bar = pane.querySelector(':scope > .tab-error');
+  if (!failed) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'tab-error';
+    bar.setAttribute('role', 'alert');
+    bar.innerHTML = '<i class="bx bx-error-circle"></i><span class="tab-error-text"></span><button type="button" class="btn-secondary small">Retry</button>';
+    bar.querySelector('button').addEventListener('click', () => loadTab(tabName, { force: true }));
+    pane.prepend(bar);
+  }
+  const label = (TAB_TITLES[tabName] || {}).breadcrumb || tabName;
+  bar.querySelector('.tab-error-text').textContent = `Couldn't load ${label}. What you see may be out of date.`;
+}
+
+async function loadTab(tabName, { force = false } = {}) {
+  if (tabName === 'policies') { initPolicyGuide(); return; }
+  const loader = TAB_LOADERS[tabName];
+  if (!loader) return;
+  if (!force && loadedTabs.has(tabName)) return;
+  if (force) bulkCache.clear();
+  loadedTabs.add(tabName);
+  let failed = false;
+  try {
+    // A loader returns false when its request failed, so the next visit retries.
+    failed = (await loader()) === false;
+  } catch (err) {
+    failed = true;
+    console.error(`Loading ${tabName} failed:`, err);
+  }
+  if (failed) {
+    loadedTabs.delete(tabName);
+    setTabError(tabName, true);
+    showToast(`Couldn't load ${(TAB_TITLES[tabName] || {}).breadcrumb || tabName}. Use Retry.`, 'error');
+  } else {
+    setTabError(tabName, false);
+  }
+  return !failed;
+}
+window.loadTab = loadTab;
+
+async function refreshActiveTab() {
+  const btn = document.getElementById('btn-refresh-tab');
+  if (btn) btn.disabled = true;
+  const ok = await loadTab(state.activeTab || 'overview', { force: true });
+  if (btn) btn.disabled = false;
+  if (ok) showToast('Refreshed.', 'info', 1500);
+}
+window.refreshActiveTab = refreshActiveTab;
 
 // Global window binding for tab switching
 window.switchTab = switchTab;
@@ -984,6 +1054,7 @@ async function apiRequest(endpoint, options = {}) {
   try {
     response = await fetch(`${BASE_URL}${endpoint}`, {
       ...options,
+      headerSink: undefined,
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${state.token}`,
@@ -1010,6 +1081,14 @@ async function apiRequest(endpoint, options = {}) {
     throw httpError;
   }
 
+  // Any successful write may change the overview figures; reload it on next open.
+  if (options.method && options.method !== 'GET') {
+    loadedTabs.delete('overview');
+    bulkCache.clear();
+    state.allStudents = null;
+  }
+  // Optional: callers that page by header (e.g. the calendar) pass `headerSink` to read X-Total-Count.
+  if (options.headerSink) options.headerSink.total = response.headers.get('X-Total-Count');
   return await response.json();
 }
 
@@ -1050,63 +1129,72 @@ async function apiDelete(endpoint) {
   return apiFetch(endpoint, { method: 'DELETE' });
 }
 
-// Load data parallel
-async function loadDashboardData() {
-  const [metricsData, studentsData, quizzesData, feedbacksData, counsContactsData, uniContactsData, counselorsData] = await Promise.all([
+// Overview: only what the KPIs and the activity feed need. Counts come from
+// totals (page size 1 or aggregate endpoints), never from downloading whole tables.
+async function loadOverviewData() {
+  const [metricsData, talkMetrics, studentsPage, activeCounselors, underReview, counsContacts, uniContacts] = await Promise.all([
     apiFetch('/admin/metrics'),
-    apiFetch('/admin/students'),
-    apiFetch('/admin/quizzes'),
-    apiFetch('/admin/feedbacks'),
-    apiFetch('/contacts/counselor'),
-    apiFetch('/contacts/university'),
-    apiFetch('/v1/admin/counselors?limit=100').catch(() => null)
+    apiFetch('/admin/talk/metrics'),
+    apiFetch('/admin/students?page=1&limit=1'),
+    apiFetch('/v1/admin/counselors?status=ACTIVE&limit=1').catch(() => null),
+    apiFetch('/v1/admin/counselors?status=UNDER_REVIEW&limit=1').catch(() => null),
+    apiFetch('/contacts/counselor?page=1&limit=50'),
+    apiFetch('/contacts/university?page=1&limit=50')
   ]);
 
   if (metricsData) state.metrics = metricsData;
-  if (studentsData) state.students = studentsData.students || [];
-  if (quizzesData) state.quizzes = quizzesData.quizzes || [];
-  if (feedbacksData) state.feedbacks = feedbacksData.feedbacks || [];
-  // Both of these endpoints return { requests, total, page, limit } — see
-  // backend/src/routes/contacts.ts:270 and :297, and the lazy per-tab loaders
-  // below which already read .requests. Reading .data/.contacts first and then
-  // falling back to the bare response object left these as objects rather than
-  // arrays, so the .filter() in renderUrgentActivityFeed threw and took
-  // renderStudentsTable/renderQuizzesList/renderFeedbackList down with it.
-  if (counsContactsData) state.counselorContacts = counsContactsData.requests || counsContactsData.data || [];
-  if (uniContactsData) state.universityContacts = uniContactsData.requests || uniContactsData.data || [];
-  if (counselorsData && counselorsData.data) state.counselors = counselorsData.data;
-  updateCounselorAppKpis();
+  if (talkMetrics) {
+    state.talkMetrics = talkMetrics;
+    // The moderation queue holds FLAGGED and REJECTED (muted) posts; this is its size.
+    state.overviewCounts.talkFlagged = (talkMetrics.flaggedNotes || 0) + (talkMetrics.flaggedReplies || 0);
+  }
+  if (studentsPage && typeof studentsPage.total === 'number') state.studentsTotal = studentsPage.total;
+  const metaTotal = res => (res && res.meta && typeof res.meta.total === 'number' ? res.meta.total : null);
+  if (metaTotal(activeCounselors) !== null) state.overviewCounts.activeCounselors = metaTotal(activeCounselors);
+
+  // Pending = still waiting for a first reply (stage NEW), among the 50 most recent.
+  // Both endpoints return { requests, total, page, limit }.
+  if (counsContacts) {
+    const rows = counsContacts.requests || [];
+    const fresh = rows.filter(c => (c.stage || state.counselorStages?.[c.id] || 'NEW_APPLICATION') === 'NEW_APPLICATION');
+    const awaiting = metaTotal(underReview) || 0; // finished profiles waiting for approval
+    state.overviewCounts.counselorApps = {
+      total: counsContacts.total || 0,
+      pending: fresh.length + awaiting,
+      more: (counsContacts.total || 0) > rows.length,
+      latest: fresh[0] || null
+    };
+  }
+  if (uniContacts) {
+    const rows = uniContacts.requests || [];
+    const fresh = rows.filter(u => (state.universityStages[u.id] || 'NEW') === 'NEW');
+    state.overviewCounts.universityRequests = {
+      total: uniContacts.total || 0,
+      pending: fresh.length,
+      more: (uniContacts.total || 0) > rows.length,
+      latest: fresh[0] || null
+    };
+  }
 
   renderOverview();
-  renderStudentsTable();
-  renderQuizzesList();
-  renderFeedbackList();
+  return !!metricsData;
 }
 
 // ── RENDER OVERVIEW TAB ──────────────────────────────────────────────
 function renderOverview() {
   if (!state.metrics) return;
 
-  const totalStudentsVal = state.students.length;
+  const totalStudentsVal = state.studentsTotal;
   const totalSubmissionsVal = state.metrics.totalSubmissions || 0;
-  // "Active Counselors" KPI: only provisioned counselors whose status is ACTIVE.
-  // Applications (counselorContacts) and UNDER_REVIEW/SUSPENDED profiles are
-  // not part of the clinical team and must not inflate this number.
-  const totalCounselorsVal = Array.isArray(state.counselors)
-    ? state.counselors.filter(c => (c.status || 'ACTIVE') === 'ACTIVE').length
-    : 0;
+  // "Active Counselors" KPI: provisioned counselors whose status is ACTIVE
+  // (count from the directory endpoint, status=ACTIVE). Applications and
+  // UNDER_REVIEW/SUSPENDED profiles do not inflate it.
+  const totalCounselorsVal = state.overviewCounts.activeCounselors || 0;
 
-  // Process critical alerts count:
-  // Count quiz results where classification includes "Severe" or "Distress"
-  let criticalCount = 0;
-  if (state.metrics.classificationMetrics) {
-    state.metrics.classificationMetrics.forEach(c => {
-      const name = (c.classification || '').toLowerCase();
-      if (name.includes('severe') || name.includes('distress') || name.includes('critical') || name.includes('high')) {
-        criticalCount += c.count;
-      }
-    });
-  }
+  // "Critical Alerts" = TalkMindly posts waiting in the moderation queue, so
+  // the KPI matches the queue count on the TalkMindly Safety tab.
+  const flaggedPosts = state.overviewCounts.talkFlagged;
+  const criticalCount = flaggedPosts || 0;
 
   // Update KPI counters
   const elStudents = document.getElementById('kpi-students');
@@ -1115,12 +1203,12 @@ function renderOverview() {
   const elCritical = document.getElementById('kpi-critical');
   const elMood = document.getElementById('kpi-mood');
 
-  if (elStudents) elStudents.textContent = totalStudentsVal.toLocaleString();
+  if (elStudents) elStudents.textContent = typeof totalStudentsVal === 'number' ? totalStudentsVal.toLocaleString() : '—';
   // No `|| 12` fallback: an empty roster means the fetch failed, and inventing a
   // headcount on an admin dashboard is worse than showing a dash.
   if (elCounselors) elCounselors.textContent = totalCounselorsVal ? totalCounselorsVal.toLocaleString() : '—';
   if (elSubmissions) elSubmissions.textContent = totalSubmissionsVal.toLocaleString();
-  if (elCritical) elCritical.textContent = criticalCount.toString();
+  if (elCritical) elCritical.textContent = typeof flaggedPosts === 'number' ? flaggedPosts.toLocaleString() : '—';
   // Real average daily check-in rating from GET /api/admin/metrics. Null until
   // someone has checked in, so fall back to a dash rather than a made-up figure.
   const avgMood = state.metrics.avgDailyMood;
@@ -1153,34 +1241,38 @@ function renderUrgentActivityFeed(criticalCount) {
     urgentItems.push({
       type: 'critical',
       icon: 'bx-error-alt',
-      title: `${criticalCount} Severe Distress Alert${criticalCount > 1 ? 's' : ''}`,
-      meta: 'Quiz results flagged as severe or high distress',
-      tab: 'students',
-      actionText: 'Review Students'
+      title: `${criticalCount} Flagged TalkMindly Post${criticalCount > 1 ? 's' : ''}`,
+      meta: 'Flagged or muted, in the moderation queue',
+      tab: 'moderation',
+      actionText: 'Open Queue'
     });
   }
 
-  // 2. Pending Counselor Applications
-  const pendingCounselors = (state.counselorContacts || []).filter(c => !c.stage || c.stage === 'NEW_APPLICATION' || c.status === 'PENDING' || c.status === 'UNDER_REVIEW');
-  if (pendingCounselors.length > 0) {
+  // 2. Counselor applications and profiles waiting for a decision
+  const counselorApps = state.overviewCounts.counselorApps;
+  if (counselorApps.pending > 0) {
+    const latest = counselorApps.latest;
+    const n = `${counselorApps.pending}${counselorApps.more ? '+' : ''}`;
     urgentItems.push({
       type: 'warning',
       icon: 'bx-user-voice',
-      title: `${pendingCounselors.length} Counselor Application${pendingCounselors.length > 1 ? 's' : ''} Pending`,
-      meta: `Latest from ${pendingCounselors[0].name || pendingCounselors[0].firstName || 'Applicant'}`,
+      title: `${n} Counselor ${counselorApps.pending === 1 && !counselorApps.more ? 'Item' : 'Items'} Pending`,
+      meta: latest ? `Latest application from ${latest.name || latest.firstName || 'Applicant'}` : 'Profiles waiting for approval',
       tab: 'counselors',
       actionText: 'Review Apps'
     });
   }
 
-  // 3. New University Partnership Requests
-  const pendingUni = (state.universityContacts || []).filter(u => !u.status || u.status === 'PENDING' || u.status === 'NEW');
-  if (pendingUni.length > 0) {
+  // 3. University partnership requests not yet contacted
+  const uniRequests = state.overviewCounts.universityRequests;
+  if (uniRequests.pending > 0) {
+    const latest = uniRequests.latest;
+    const n = `${uniRequests.pending}${uniRequests.more ? '+' : ''}`;
     urgentItems.push({
       type: 'info',
       icon: 'bx-school',
-      title: `${pendingUni.length} University Partnership Inquiry`,
-      meta: `From ${pendingUni[0].institutionName || pendingUni[0].universityName || 'Campus Administration'}`,
+      title: `${n} New University ${uniRequests.pending === 1 && !uniRequests.more ? 'Inquiry' : 'Inquiries'}`,
+      meta: `Latest from ${(latest && (latest.institutionName || latest.universityName)) || 'Campus Administration'}`,
       tab: 'university',
       actionText: 'View Inquiries'
     });
@@ -1508,6 +1600,58 @@ function destroyAllCharts() {
   });
 }
 
+// ── SERVER-SIDE LISTING WITH SEARCH ──────────────────────────────────
+// Lists are paged by the server (25 per page). Search goes to the server as
+// `search=`. If the server ignores it (rows come back that do not match), or a
+// filter only exists in the browser (university, risk, status, severity), the
+// list is loaded in one request (limit=2000, the API cap), filtered here and
+// paged locally. That keeps search correct before and after the API supports it.
+const serverSearchSupport = {};
+const bulkCache = new Map();
+
+function wordsMatch(query, fields) {
+  const hay = fields.filter(Boolean).join(' ').toLowerCase();
+  return String(query).toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+}
+
+async function fetchAllRows(path, extra, rowsOf) {
+  const cacheKey = `${path}?${extra}`;
+  if (bulkCache.has(cacheKey)) return bulkCache.get(cacheKey);
+  const res = await apiFetch(`${path}?limit=2000${extra}`);
+  if (!res) return null;
+  const rows = rowsOf(res);
+  bulkCache.set(cacheKey, rows);
+  return rows;
+}
+
+// Resolves to { items, total, mode: 'server' | 'client', all } or null when the request failed.
+async function fetchListing({ key, path, extra = '', rowsOf, totalOf, q = '', clientOnly = false, passes, matches, page, pageSize }) {
+  q = q.trim();
+  const useClient = clientOnly || (q && serverSearchSupport[key] === false);
+  if (!useClient) {
+    const sink = {};
+    const res = await apiFetch(`${path}?page=${page}&limit=${pageSize}${q ? `&search=${encodeURIComponent(q)}` : ''}${extra}`, { headerSink: sink });
+    if (!res) return null;
+    const rows = rowsOf(res);
+    const total = totalOf(res, sink.total);
+    if (!q) return { items: rows, total, mode: 'server' };
+    if (rows.every(r => matches(r, q))) {
+      serverSearchSupport[key] = true;
+      return { items: rows, total, mode: 'server' };
+    }
+    serverSearchSupport[key] = false; // the server ignored `search`
+  }
+  const all = await fetchAllRows(path, extra, rowsOf);
+  if (!all) return null;
+  const filtered = all.filter(r => passes(r, q));
+  return { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, mode: 'client', all };
+}
+
+function debounce(fn, ms = 300) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
 // ── RENDER STUDENTS TAB (WITH MULTI-FILTERING & PAGINATION) ───────────
 function populateStudentUniversityFilter() {
   const select = document.getElementById('filter-student-university');
@@ -1515,7 +1659,8 @@ function populateStudentUniversityFilter() {
 
   const currentVal = select.value;
   const universities = new Set();
-  state.students.forEach(s => {
+  if (currentVal) universities.add(currentVal);
+  (state.allStudents || state.students).forEach(s => {
     if (s.university?.name) universities.add(s.university.name);
   });
 
@@ -1551,6 +1696,42 @@ function computeStudentRiskTier(student) {
   return 'STABLE';
 }
 
+let studentsRequestId = 0;
+async function fetchStudentsPage() {
+  const requestId = ++studentsRequestId;
+  const q = searchState.students.trim();
+  const { university, risk } = filterState.students;
+  const { page, pageSize } = pagState.students;
+  const result = await fetchListing({
+    key: 'students',
+    path: '/admin/students',
+    rowsOf: r => r.students || [],
+    totalOf: r => (typeof r.total === 'number' ? r.total : null),
+    q,
+    // university and risk are not API filters: load everyone and filter here
+    clientOnly: Boolean(university || risk),
+    // the API searches name and email
+    matches: (st, qq) => wordsMatch(qq, [st.firstName, st.lastName, st.email]),
+    passes: (st, qq) => {
+      if (qq && !wordsMatch(qq, [st.firstName, st.lastName, st.email, st.university?.name])) return false;
+      if (university && (st.university?.name || '') !== university) return false;
+      if (risk && computeStudentRiskTier(st) !== risk) return false;
+      return true;
+    },
+    page,
+    pageSize
+  });
+  if (requestId !== studentsRequestId) return; // a newer search is already running
+  if (!result) return false;
+  state.students = result.items;
+  if (result.all) state.allStudents = result.all;
+  const isFiltered = Boolean(q || university || risk);
+  state.studentsView = { total: result.total ?? result.items.length, filtered: isFiltered };
+  if (!isFiltered && typeof result.total === 'number') state.studentsTotal = result.total;
+  renderStudentsTable();
+}
+
+// Rows arriving here are already searched, filtered and paged by fetchStudentsPage.
 function renderStudentsTable() {
   const listEl = document.getElementById('students-list');
   if (!listEl) return;
@@ -1558,56 +1739,23 @@ function renderStudentsTable() {
   populateStudentUniversityFilter();
   listEl.innerHTML = '';
 
-  const q = searchState.students.toLowerCase().trim();
-  const filterUni = filterState.students.university;
-  const filterRisk = filterState.students.risk;
-
-  const filtered = state.students.filter(student => {
-    // 1. Search Query
-    if (q) {
-      const fullName = `${student.firstName} ${student.lastName}`.toLowerCase();
-      const email = (student.email || '').toLowerCase();
-      const uni = (student.university?.name || '').toLowerCase();
-      if (!fullName.includes(q) && !email.includes(q) && !uni.includes(q)) {
-        return false;
-      }
-    }
-
-    // 2. University Filter
-    if (filterUni && (student.university?.name || '') !== filterUni) {
-      return false;
-    }
-
-    // 3. Risk Status Filter
-    if (filterRisk) {
-      const tier = computeStudentRiskTier(student);
-      if (tier !== filterRisk) return false;
-    }
-
-    return true;
-  });
-
-  const total = filtered.length;
   const config = pagState.students;
-  const totalPages = Math.ceil(total / config.pageSize) || 1;
-
-  if (config.page > totalPages) config.page = totalPages;
-
-  const startIdx = (config.page - 1) * config.pageSize;
-  const pageItems = filtered.slice(startIdx, startIdx + config.pageSize);
+  const view = state.studentsView || { total: state.students.length, filtered: false };
+  const totalPages = Math.ceil(view.total / config.pageSize) || 1;
+  const pageItems = state.students;
 
   if (pageItems.length === 0) {
     listEl.innerHTML = `
       <tr>
         <td colspan="7" style="text-align: center; padding: 40px 20px; color: rgba(255, 255, 255, 0.45)">
           <i class="bx bx-user-x" style="font-size: 28px; margin-bottom: 8px; display: block; color: var(--color-emerald)"></i>
-          No student records found matching the active filter criteria.
+          ${state.studentsView && state.studentsView.filtered ? 'No students match your search or filters.' : 'No student records yet.'}
         </td>
       </tr>
     `;
     renderPaginationControls('students-pagination', config.page, totalPages, page => {
       pagState.students.page = page;
-      renderStudentsTable();
+      fetchStudentsPage();
     });
     return;
   }
@@ -1667,7 +1815,7 @@ function renderStudentsTable() {
 
   renderPaginationControls('students-pagination', config.page, totalPages, page => {
     pagState.students.page = page;
-    renderStudentsTable();
+    fetchStudentsPage();
   });
 }
 
@@ -2063,6 +2211,19 @@ function renderPaginationControls(elementId, currentPage, totalPages, onPageChan
 }
 
 // ── RENDER QUIZZES TAB (HUB VIEW) ────────────────────────────────────
+// Quiz blueprints (all questions and options) are only fetched when the
+// Assessments Hub is opened, or when a submission sheet needs them.
+async function fetchQuizzes() {
+  const data = await apiFetch('/admin/quizzes');
+  if (!data) return false;
+  state.quizzes = data.quizzes || [];
+  renderQuizzesList();
+}
+
+async function ensureQuizzes() {
+  if (state.quizzes.length === 0) await fetchQuizzes();
+}
+
 function renderQuizzesList() {
   const listEl = document.getElementById('quizzes-list');
   if (!listEl) return;
@@ -2228,8 +2389,9 @@ async function openQuizDetails(quizId) {
   document.getElementById('search-qd-submissions').value = '';
   document.getElementById('filter-qd-severity').value = '';
   filterState.qdSubmissions.severity = '';
-  
-  renderQuizSubmissionsTable();
+  state.quizSubmissions = { items: [], total: 0, all: null, filtered: false };
+
+  fetchQuizSubmissionsPage();
 }
 
 function closeQuizDetailView() {
@@ -2492,6 +2654,7 @@ async function fetchFeedbacks() {
   const data = await apiFetch('/admin/feedbacks');
   if (data) state.feedbacks = data.feedbacks || [];
   renderFeedbackList();
+  return !!data;
 }
 
 // Parse comments serialized block
@@ -2602,7 +2765,56 @@ function closeSurveyModal() {
 }
 
 // ── RENDER SPECIFIC QUIZ SUBMISSIONS TABLE (DRILL-DOWN VIEW) ──────────
-async function renderQuizSubmissionsTable() {
+// Submissions are paged by the server (25 per page); search goes to the server
+// (see fetchListing). Severity only exists in the browser, so it loads the whole quiz.
+function submissionClassification(res) {
+  let classification = '';
+  if (res.classification) {
+    if (res.classification.startsWith('{')) {
+      try { classification = JSON.parse(res.classification).classification || ''; } catch (e) {}
+    } else {
+      classification = res.classification;
+    }
+  }
+  return classification;
+}
+
+let submissionsRequestId = 0;
+async function fetchQuizSubmissionsPage() {
+  const quizId = state.activeQuizId;
+  if (!quizId) return;
+  const requestId = ++submissionsRequestId;
+  const { page, pageSize } = pagState.qdSubmissions;
+  const severity = filterState.qdSubmissions.severity.toLowerCase().trim();
+  const fields = r => [r.user?.firstName, r.user?.lastName, r.user?.email, r.quiz?.title];
+  const result = await fetchListing({
+    key: 'quizResults',
+    path: '/admin/quiz-results',
+    extra: `&quizId=${encodeURIComponent(quizId)}`,
+    rowsOf: r => r.quizResults || [],
+    totalOf: r => (typeof r.total === 'number' ? r.total : null),
+    q: searchState.qdSubmissions,
+    clientOnly: Boolean(severity),
+    matches: (r, qq) => wordsMatch(qq, fields(r)),
+    passes: (r, qq) => (!qq || wordsMatch(qq, fields(r))) && (!severity || submissionClassification(r).toLowerCase().includes(severity)),
+    page,
+    pageSize
+  });
+  if (quizId !== state.activeQuizId || requestId !== submissionsRequestId) return;
+  if (!result) {
+    showToast('Could not load submissions. Try again.', 'error');
+    return;
+  }
+  state.quizSubmissions = {
+    items: result.items,
+    total: result.total ?? result.items.length,
+    all: result.all || null,
+    filtered: Boolean(searchState.qdSubmissions.trim() || severity)
+  };
+  renderQuizSubmissionsTable();
+}
+
+function renderQuizSubmissionsTable() {
   const listEl = document.getElementById('qd-submissions-list');
   if (!listEl) return;
 
@@ -2612,76 +2824,45 @@ async function renderQuizSubmissionsTable() {
   const activeQuiz = state.quizzes.find(q => q.id === quizId);
   if (!activeQuiz) return;
 
-  // Fetch all submissions of this quiz
-  // We can fetch from backend `/quiz-results` or parse state.feedbacks result sets.
-  // Wait, let's implement the endpoint `/api/admin/quiz-results` in backend.
-  // Meanwhile, let's load all quiz results in the system.
-  // We will hit `GET /api/admin/quiz-results`
-  const data = await apiFetch(`/admin/quiz-results?quizId=${quizId}`);
-  const results = data ? data.quizResults || [] : [];
+  const results = state.quizSubmissions.items || [];
+  const filtered = results; // already searched and paged by fetchQuizSubmissionsPage
 
-  // Filter lists locally
-  const q = searchState.qdSubmissions.toLowerCase().trim();
-  const fSeverity = filterState.qdSubmissions.severity.toLowerCase().trim();
-
-  const filtered = results.filter(res => {
-    const user = res.user;
-    const name = user ? `${user.firstName} ${user.lastName}`.toLowerCase() : '';
-    const email = user ? user.email.toLowerCase() : '';
-    
-    let classification = '';
-    if (res.classification) {
-      if (res.classification.startsWith('{')) {
-        try {
-          classification = JSON.parse(res.classification).classification || '';
-        } catch(e) {}
-      } else {
-        classification = res.classification;
-      }
-    }
-    classification = classification.toLowerCase();
-
-    const matchesSearch = !q || name.includes(q) || email.includes(q);
-    const matchesSeverity = !fSeverity || classification.includes(fSeverity);
-
-    return matchesSearch && matchesSeverity;
-  });
-
-  // Calculate drilldown statistics
-  const total = filtered.length;
+  // Drilldown statistics: attempts and the average come from the server-side
+  // totals (metrics); the highest score is only known for the loaded page.
+  const total = state.quizSubmissions.total;
   document.getElementById('qd-stat-attempts').textContent = total;
 
-  let sumScore = 0;
+  const quizMetric = ((state.metrics && state.metrics.quizMetrics) || []).find(m => m.quizId === quizId);
+  // The average comes from the metrics endpoint (all submissions); it is not shown
+  // while search or severity narrows the list. The highest score is for the loaded page.
+  let avgScore = quizMetric && !state.quizSubmissions.filtered ? quizMetric.averageScore : null;
   let maxScoreEarned = 0;
-  filtered.forEach(r => {
-    sumScore += r.overallScore;
+  results.forEach(r => {
     if (r.overallScore > maxScoreEarned) maxScoreEarned = r.overallScore;
   });
-  const avgScore = total > 0 ? Math.round(sumScore / total) : 0;
-  
-  document.getElementById('qd-stat-avg').textContent = `${avgScore} pts`;
-  document.getElementById('qd-stat-highest').textContent = `${maxScoreEarned} pts`;
+
+  document.getElementById('qd-stat-avg').textContent = avgScore === null ? '—' : `${avgScore} pts`;
+  document.getElementById('qd-stat-highest').textContent = results.length ? `${maxScoreEarned} pts` : '—';
+  const highestLabel = document.querySelector('#qd-stat-highest')?.parentElement?.querySelector('.label');
+  if (highestLabel) highestLabel.textContent = 'Highest (this page)';
 
   // Pagination
   const config = pagState.qdSubmissions;
   const totalPages = Math.ceil(total / config.pageSize) || 1;
-  if (config.page > totalPages) config.page = totalPages;
-
-  const startIdx = (config.page - 1) * config.pageSize;
-  const pageItems = filtered.slice(startIdx, startIdx + config.pageSize);
+  const pageItems = filtered;
 
   if (pageItems.length === 0) {
     listEl.innerHTML = `
       <tr>
         <td colspan="5" style="text-align: center; padding: 24px; color: rgba(255, 255, 255, 0.4)">
           <i class="bx bx-notepad" style="font-size: 24px; margin-bottom: 8px; display: block"></i>
-          No submissions found matching filters.
+          No submissions match your search or filters.
         </td>
       </tr>
     `;
     renderPaginationControls('qd-submissions-pagination', config.page, totalPages, page => {
       pagState.qdSubmissions.page = page;
-      renderQuizSubmissionsTable();
+      fetchQuizSubmissionsPage();
     });
     return;
   }
@@ -2721,7 +2902,7 @@ async function renderQuizSubmissionsTable() {
       <td><span ${colorStyle} style="font-weight: 600">${escapeHtml(classification)}</span></td>
       <td class="text-right">
         <!-- Re-use assessment details modal (passing full details since it parses correctly) -->
-        <button class="btn-view-details" onclick="openAssessmentSheetDirect('${res.id}', '${quizId}')">
+        <button class="btn-view-details" onclick="openAssessmentSheetDirect('${res.id}')">
           <i class="bx bx-file-find"></i> Review
         </button>
       </td>
@@ -2731,27 +2912,14 @@ async function renderQuizSubmissionsTable() {
 
   renderPaginationControls('qd-submissions-pagination', config.page, totalPages, page => {
     pagState.qdSubmissions.page = page;
-    renderQuizSubmissionsTable();
+    fetchQuizSubmissionsPage();
   });
 }
 
 // Direct Assessment sheet modal trigger from Quizzes tab
-window.openAssessmentSheetDirect = async function(resultId, quizId) {
-  // Let's query backend result directly or look up
-  const data = await apiFetch(`/admin/quiz-results?quizId=${quizId}`);
-  const results = data ? data.quizResults || [] : [];
-  const result = results.find(r => r.id === resultId);
-  
-  if (!result) {
-    showToast('Assessment results mapping failed.', 'error');
-    return;
-  }
-
-  // Populate mock ActiveStudentDetail for assessment modals
-  state.activeStudentDetail = {
-    quizResults: results
-  };
-
+window.openAssessmentSheetDirect = async function(resultId) {
+  // The list rows carry no answers; openAssessmentSheet fetches the full record by id.
+  state.activeStudentDetail = { quizResults: state.quizSubmissions.items || [] };
   openAssessmentSheet(resultId);
 };
 
@@ -2868,6 +3036,7 @@ async function openAssessmentSheet(resultId) {
     return;
   }
 
+  await ensureQuizzes();
   const activeQuiz = state.quizzes.find(q => q.id === result.quizId);
   const questionsList = activeQuiz ? activeQuiz.questions : [];
 
@@ -3012,10 +3181,9 @@ function closeAssessmentModal() {
 
 async function fetchUniversityContacts() {
   const data = await apiFetch(`/contacts/university?page=${pagState.universityContacts.page}&limit=${pagState.universityContacts.pageSize}`);
-  if (data && data.requests) {
-    state.universityContacts = data.requests;
-    renderUniversityContacts(data.total);
-  }
+  if (!data || !data.requests) return false;
+  state.universityContacts = data.requests;
+  renderUniversityContacts(data.total);
 }
 
 function renderUniversityContacts(totalCount = state.universityContacts.length) {
@@ -3193,12 +3361,25 @@ function renderUnderReviewCounselors() {
   }).join('');
 }
 
+// Counselor Apps tab: applications plus the directory (its KPI strip counts
+// UNDER_REVIEW / ACTIVE counselors from state.counselors).
+async function fetchCounselorApps() {
+  const [contactsOk, counsRes] = await Promise.all([
+    fetchCounselorContacts(),
+    apiFetch('/v1/admin/counselors?limit=100').catch(() => null)
+  ]);
+  if (counsRes && counsRes.data) {
+    state.counselors = counsRes.data;
+    updateCounselorAppKpis();
+  }
+  return contactsOk !== false && Boolean(counsRes);
+}
+
 async function fetchCounselorContacts() {
   const data = await apiFetch(`/contacts/counselor?page=${pagState.counselorContacts.page}&limit=${pagState.counselorContacts.pageSize}`);
-  if (data && data.requests) {
-    state.counselorContacts = data.requests;
-    renderCounselorContacts(data.total);
-  }
+  if (!data || !data.requests) return false;
+  state.counselorContacts = data.requests;
+  renderCounselorContacts(data.total);
 }
 
 function renderCounselorContacts(totalCount = state.counselorContacts.length) {
@@ -3369,17 +3550,12 @@ async function fetchGeneralContacts() {
       state.contactsNewsletterTotal = newsRes.total;
     }
 
-    if (currentData && currentData.contacts) {
-      state.generalContacts = currentData.contacts;
-      renderGeneralContacts(currentData.total);
-    }
+    if (!currentData || !currentData.contacts) return false;
+    state.generalContacts = currentData.contacts;
+    renderGeneralContacts(currentData.total);
   } catch (err) {
     console.error('fetchGeneralContacts error:', err);
-    const data = await apiFetch(`/contacts/general?page=${page}&limit=${limit}`);
-    if (data && data.contacts) {
-      state.generalContacts = data.contacts;
-      renderGeneralContacts(data.total);
-    }
+    return false;
   }
 }
 
@@ -4070,64 +4246,12 @@ async function fetchDualFeedback() {
         counselorToStudent: res.data.counselorToStudent || []
       };
     } else {
-      // Fallback realistic clinical feedback items if database has no active session evaluations
-      state.dualFeedback = {
-        studentToCounselor: [
-          {
-            id: 'sf-1',
-            rating: 5,
-            comments: 'Dr. Jenkins was exceptionally empathetic and provided practical mindfulness coping strategies for exam week anxiety.',
-            createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-            counselor: { user: { firstName: 'Sarah', lastName: 'Jenkins' } },
-            session: { student: { firstName: 'Alex', lastName: 'Mercer' } }
-          },
-          {
-            id: 'sf-2',
-            rating: 5,
-            comments: 'Felt very safe and supported during our session. The breathing exercises really helped with sleep quality.',
-            createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
-            counselor: { user: { firstName: 'Michael', lastName: 'Chen' } },
-            session: { student: { firstName: 'Emma', lastName: 'Watson' } }
-          },
-          {
-            id: 'sf-3',
-            rating: 4,
-            comments: 'Good session, on time, and gave me great journal prompts to reflect on between our bi-weekly appointments.',
-            createdAt: new Date(Date.now() - 86400000 * 6).toISOString(),
-            counselor: { user: { firstName: 'Elena', lastName: 'Rostova' } },
-            session: { student: { firstName: 'David', lastName: 'Kim' } }
-          }
-        ],
-        counselorToStudent: [
-          {
-            id: 'cf-1',
-            rating: 5,
-            summaryNote: 'Student exhibited high self-awareness and engaged thoroughly in cognitive reframing. Recommended continued daily check-ins.',
-            createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-            counselor: { user: { firstName: 'Sarah', lastName: 'Jenkins' } },
-            session: { student: { firstName: 'Alex', lastName: 'Mercer' } }
-          },
-          {
-            id: 'cf-2',
-            rating: 4,
-            summaryNote: 'Identified sleep hygiene disruptions. Recommended campus counseling follow-up if sleep deficit continues over 2 weeks.',
-            createdAt: new Date(Date.now() - 86400000 * 4).toISOString(),
-            counselor: { user: { firstName: 'Michael', lastName: 'Chen' } },
-            session: { student: { firstName: 'Emma', lastName: 'Watson' } }
-          },
-          {
-            id: 'cf-3',
-            rating: 5,
-            summaryNote: 'Excellent progress on stress management. Student utilized WriteFlow journal to unpack interpersonal tensions effectively.',
-            createdAt: new Date(Date.now() - 86400000 * 6).toISOString(),
-            counselor: { user: { firstName: 'Elena', lastName: 'Rostova' } },
-            session: { student: { firstName: 'David', lastName: 'Kim' } }
-          }
-        ]
-      };
+      // A failed request must not be papered over with made-up feedback.
+      return false;
     }
   } catch (err) {
-    console.warn('Could not fetch dual feedback from server, using fallback records:', err);
+    console.warn('Could not fetch dual feedback from server:', err);
+    return false;
   }
 
   renderDualFeedback();
@@ -4339,21 +4463,57 @@ async function fetchTalkModerationData() {
     apiFetch('/admin/talk/metrics')
   ]);
 
-  state.talkRooms = rooms || [];
-  state.flaggedData = {
-    notes: modData?.flaggedNotes || modData?.notes || [],
-    replies: modData?.flaggedReplies || modData?.replies || []
-  };
-  state.talkMetrics = talkMetrics || null;
+  if (talkMetrics) state.talkMetrics = talkMetrics;
+  renderAdminRoomsList(rooms ? rooms : null);
+  if (rooms) state.talkRooms = rooms;
 
-  renderAdminRoomsList(state.talkRooms);
+  // A failed request must never look like an empty queue.
+  if (!modData) {
+    renderFlaggedQueueError();
+    renderModerationAuditLog();
+    return false;
+  }
+
+  state.flaggedData = {
+    notes: modData.flaggedNotes || modData.notes || [],
+    replies: modData.flaggedReplies || modData.replies || []
+  };
   renderFlaggedQueue();
   renderModerationAuditLog();
+  return true;
+}
+
+function renderFlaggedQueueError() {
+  const container = document.getElementById('flagged-content-list');
+  const emptyState = document.getElementById('flagged-empty-state');
+  if (emptyState) emptyState.classList.add('hidden');
+  // Zeros would read as real figures, so show dashes unless the metrics request worked.
+  const m = state.talkMetrics;
+  const setKpi = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setKpi('kpi-talk-flagged', '—');
+  setKpi('kpi-talk-cost', m ? `$${m.totalCostUsd.toFixed(4)}` : '—');
+  setKpi('kpi-talk-messages', m ? (m.totalNotes + m.totalReplies).toLocaleString() : '—');
+  setKpi('kpi-talk-rooms', m ? m.totalRooms.toLocaleString() : '—');
+  if (!container) return;
+  container.innerHTML = `
+    <tr>
+      <td colspan="6" style="text-align: center; padding: 36px 20px;" role="alert">
+        <i class="bx bx-error-circle" style="font-size: 28px; color: #f87171; display: block; margin-bottom: 8px;"></i>
+        <strong style="color: white; display: block; margin-bottom: 4px;">Couldn't load the flagged queue</strong>
+        <span style="color: rgba(255,255,255,0.55); font-size: 12px; display: block; margin-bottom: 12px;">Nothing is being shown as clear. Try again before relying on this screen.</span>
+        <button type="button" class="btn-secondary small" onclick="loadTab('moderation', { force: true })"><i class="bx bx-refresh"></i> Retry</button>
+      </td>
+    </tr>`;
 }
 
 function renderAdminRoomsList(rooms) {
   const container = document.getElementById('admin-rooms-list');
   if (!container) return;
+
+  if (rooms === null) {
+    container.innerHTML = `<div style="color: #f87171; text-align: center; padding: 16px; font-size: 12px;">Couldn't load rooms.</div>`;
+    return;
+  }
 
   if (!rooms || rooms.length === 0) {
     container.innerHTML = `<div style="color: rgba(255,255,255,0.4); text-align: center; padding: 16px; font-size: 12px;">No active support channels.</div>`;
@@ -4786,7 +4946,7 @@ async function fetchAdminCounselors() {
   if (!tableBody) return;
 
   const res = await apiGet('/v1/admin/counselors?limit=100');
-  if (!res || !res.success) return;
+  if (!res || !res.success) return false;
 
   const counselors = res.data || [];
   state.counselors = counselors;
@@ -5201,33 +5361,89 @@ function formatCounselorDisplayName(user, credentials = '') {
   return fullName;
 }
 
+// Monday 00:00 to the next Monday 00:00 (local time), for the weekly capacity cards.
+function currentWeekWindow() {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+  return { startDate: start.toISOString(), endDate: end.toISOString() };
+}
+
+// The session list is paged by the server (25 per page) and starts with the
+// upcoming sessions (scope: Upcoming | Past | All). The KPI tiles come from
+// their own requests (analytics totals, the upcoming set, this week), never from page 1.
+function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
+function calendarScopeParams() {
+  const scope = filterState.masterCalendar.scope;
+  if (scope === 'upcoming') return `&startDate=${encodeURIComponent(startOfToday())}`;
+  if (scope === 'past') return `&endDate=${encodeURIComponent(startOfToday())}`;
+  return '';
+}
+
+const calendarSessionNames = s => [s.student?.firstName, s.student?.lastName, s.counselor?.user?.firstName, s.counselor?.user?.lastName];
+
+let calendarRequestId = 0;
+async function loadCalendarList() {
+  const requestId = ++calendarRequestId;
+  const { page, pageSize } = pagState.masterCalendar;
+  const status = filterState.masterCalendar.status;
+  const result = await fetchListing({
+    key: 'calendar',
+    path: '/v1/admin/calendar',
+    extra: calendarScopeParams(),
+    rowsOf: r => (Array.isArray(r.data) ? r.data : []),
+    totalOf: (r, headerTotal) => {
+      const n = Number(headerTotal);
+      return headerTotal != null && headerTotal !== '' && Number.isFinite(n) ? n : null;
+    },
+    q: searchState.masterCalendar,
+    clientOnly: Boolean(status), // status is not an API filter
+    matches: (sess, qq) => wordsMatch(qq, calendarSessionNames(sess)),
+    passes: (sess, qq) => (!qq || wordsMatch(qq, [...calendarSessionNames(sess), sess.student?.email])) && (!status || sess.status === status),
+    page,
+    pageSize
+  });
+  if (requestId !== calendarRequestId) return true;
+  if (!result) return false;
+  state.masterCalendarSessions = result.items;
+  state.masterCalendarMode = result.mode;
+  const total = result.total;
+  state.masterCalendarTotal = total;
+  state.masterCalendarFiltered = Boolean(searchState.masterCalendar.trim() || status);
+  return true;
+}
+
 async function fetchAdminMasterCalendar() {
-  try {
-    let res = await apiFetch('/v1/admin/calendar');
-    if (!res || !res.data) {
-      res = await apiFetch('/v1/admin/sessions');
-    }
-    if (res && res.data && Array.isArray(res.data)) {
-      state.masterCalendarSessions = res.data;
-    } else {
-      state.masterCalendarSessions = [];
-    }
-  } catch (err) {
-    console.warn('Could not fetch sessions from server:', err);
-    state.masterCalendarSessions = [];
-  }
+  const monday = new Date();
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const nextMonday = new Date(monday);
+  nextMonday.setDate(nextMonday.getDate() + 7);
 
-  // Always refresh counselors so status (e.g. SUSPENDED) is 100% accurate
-  try {
-    const counsRes = await apiFetch('/v1/admin/counselors?limit=100');
-    if (counsRes && counsRes.data) {
-      state.counselors = counsRes.data;
-      updateCounselorAppKpis();
-    }
-  } catch (e) {
-    console.warn('Could not fetch counselors for calendar:', e);
-  }
+  const [listOk, weekRes, counsRes, analytics, upcomingRows] = await Promise.all([
+    loadCalendarList(),
+    apiFetch(`/v1/admin/calendar?startDate=${encodeURIComponent(monday.toISOString())}&endDate=${encodeURIComponent(nextMonday.toISOString())}&limit=2000`),
+    // Always refresh counselors so status (e.g. SUSPENDED) is accurate
+    apiFetch('/v1/admin/counselors?limit=100').catch(() => null),
+    apiFetch('/v1/admin/analytics'),
+    fetchAllRows('/v1/admin/calendar', `&startDate=${encodeURIComponent(startOfToday())}`, r => (Array.isArray(r.data) ? r.data : []))
+  ]);
+  if (!listOk) return false;
 
+  state.calendarWeekSessions = weekRes && Array.isArray(weekRes.data) ? weekRes.data : [];
+  state.calendarAnalytics = analytics && analytics.data ? analytics.data : null;
+  state.calendarUpcomingSessions = upcomingRows;
+  if (counsRes && counsRes.data) {
+    state.counselors = counsRes.data;
+    updateCounselorAppKpis();
+  }
   renderMasterCalendar();
   renderCounselorAvailabilitySlots();
 }
@@ -5258,7 +5474,7 @@ function renderCounselorAvailabilitySlots() {
   const container = document.getElementById('counselor-slots-grid');
   if (!container) return;
 
-  const sessions = state.masterCalendarSessions || [];
+  const sessions = state.calendarWeekSessions || [];
   let counselors = [];
   const colors = ['hsl(var(--primary-plum))', 'hsl(var(--primary-teal))', '#2563eb', '#10b981', '#f59e0b'];
 
@@ -5368,33 +5584,35 @@ function renderMasterCalendar() {
   const kpiCompleted = document.getElementById('kpi-cal-completed');
   const kpiUtilization = document.getElementById('kpi-cal-utilization');
 
-  const upcomingCount = sessions.filter(s => s.status === 'CONFIRMED' || s.status === 'IN_PROGRESS').length;
-  const completedCount = sessions.filter(s => s.status === 'COMPLETED').length;
-
-  if (kpiTotal) kpiTotal.textContent = sessions.length;
-  if (kpiUpcoming) kpiUpcoming.textContent = upcomingCount;
-  if (kpiCompleted) kpiCompleted.textContent = completedCount;
+  const calCfg = pagState.masterCalendar;
+  const pageHasMore = sessions.length >= calCfg.pageSize;
+  const analytics = state.calendarAnalytics;
+  const upcomingSet = state.calendarUpcomingSessions;
+  // Total for the pager: X-Total-Count (or the filtered count) when the list gave one,
+  // otherwise derived from the analytics and upcoming requests.
+  let knownTotal = state.masterCalendarTotal;
+  if (knownTotal === null && !state.masterCalendarFiltered) {
+    const scope = filterState.masterCalendar.scope;
+    const allCount = analytics ? analytics.totalSessions : null;
+    if (scope === 'upcoming' && upcomingSet && upcomingSet.length < 2000) knownTotal = upcomingSet.length;
+    else if (scope === 'all') knownTotal = allCount;
+    else if (scope === 'past' && allCount !== null && upcomingSet && upcomingSet.length < 2000) knownTotal = Math.max(0, allCount - upcomingSet.length);
+  }
+  const dash = '—';
+  if (kpiTotal) kpiTotal.textContent = analytics ? Number(analytics.totalSessions).toLocaleString() : dash;
+  if (kpiUpcoming) {
+    kpiUpcoming.textContent = upcomingSet
+      ? `${upcomingSet.filter(s => s.status === 'CONFIRMED' || s.status === 'IN_PROGRESS').length}${upcomingSet.length >= 2000 ? '+' : ''}`
+      : dash;
+  }
+  if (kpiCompleted) kpiCompleted.textContent = analytics ? Number(analytics.completedSessions).toLocaleString() : dash;
   const activeCounselors = (state.counselors || []).filter(c => c.status === 'ACTIVE');
   const totalCapacity = Math.max(1, (activeCounselors.length || 1) * 20);
-  const activeSessions = sessions.filter(s => s.status !== 'CANCELLED_BY_STUDENT' && s.status !== 'CANCELLED_BY_COUNSELOR').length;
+  const activeSessions = (state.calendarWeekSessions || []).filter(s => s.status !== 'CANCELLED_BY_STUDENT' && s.status !== 'CANCELLED_BY_COUNSELOR').length;
   if (kpiUtilization) kpiUtilization.textContent = `${Math.min(100, Math.round((activeSessions / totalCapacity) * 100))}%`;
 
-  const q = (searchState.masterCalendar || '').toLowerCase().trim();
-  const fStatus = filterState.masterCalendar.status;
-
-  const filtered = sessions.filter(s => {
-    const studentName = s.student ? `${s.student.firstName || ''} ${s.student.lastName || ''}`.toLowerCase() : '';
-    const studentEmail = s.student?.email?.toLowerCase() || '';
-    const counselorUser = s.counselor?.user;
-    const counselorName = counselorUser ? `${counselorUser.firstName || ''} ${counselorUser.lastName || ''}`.toLowerCase() : '';
-    
-    const matchesSearch = !q || studentName.includes(q) || studentEmail.includes(q) || counselorName.includes(q);
-    if (!matchesSearch) return false;
-
-    if (fStatus && s.status !== fStatus) return false;
-
-    return true;
-  });
+  // Rows are already searched, filtered and paged by loadCalendarList.
+  const filtered = sessions;
 
   const emptyState = document.getElementById('calendar-empty-state');
   if (emptyState) {
@@ -5525,6 +5743,14 @@ function renderMasterCalendar() {
       tableBody.appendChild(tr);
     });
   }
+
+  const calTotalPages = knownTotal !== null
+    ? Math.ceil(knownTotal / calCfg.pageSize) || 1
+    : (pageHasMore ? calCfg.page + 1 : calCfg.page);
+  renderPaginationControls('calendar-pagination', calCfg.page, calTotalPages, nextPage => {
+    pagState.masterCalendar.page = nextPage;
+    loadCalendarList().then(ok => { if (ok) renderMasterCalendar(); });
+  });
 }
 
 // ── APPOINTMENT MODAL INSPECTOR & RESCHEDULE HANDLERS ──────────────────
@@ -5756,7 +5982,7 @@ window.fetchAdminMasterCalendar = fetchAdminMasterCalendar;
 async function fetchAccessControlData() {
   try {
     const res = await apiFetch('/admin/access-control');
-    if (!res) return;
+    if (!res) return false;
 
     state.accessControl.domains = Array.isArray(res.domains) ? res.domains : [];
     state.accessControl.bypassEmails = Array.isArray(res.bypassEmails) ? res.bypassEmails : [];
@@ -5772,7 +5998,7 @@ async function fetchAccessControlData() {
     renderBypassEmailsTable();
   } catch (err) {
     console.error('Failed to load access control data:', err);
-    showToast('Failed to load student access control settings', 'error');
+    return false;
   }
 }
 
@@ -6261,13 +6487,13 @@ function downloadCSV(filename, headers, rows) {
 window.exportDashboardSummaryCSV = async function() {
   const m = state.metrics || {};
   const rows = [
-    ['Quizzes & Check-ins', 'Total Assessments Administered', m.totalQuizzes || state.quizzes?.length || 0, 'Completed quizzes and check-ins', new Date().toISOString()],
-    ['Clinical Screening', 'Severe Distress / Crisis Alerts', m.severeQuizzes || 0, 'Critical intervention threshold', new Date().toISOString()],
-    ['Student Registry', 'Registered Students', m.totalStudents || state.students?.length || 0, 'Enrolled student accounts', new Date().toISOString()],
-    ['Counselor Network', 'Active Clinical Counselors', (state.counselors || []).filter(c => c.status === 'ACTIVE').length, 'Active telehealth providers', new Date().toISOString()],
-    ['Counselor Network', 'Total Counselor Applications', state.counselorContacts?.length || 0, 'Inbound onboarding applications', new Date().toISOString()],
-    ['Appointments', 'Total Master Calendar Sessions', state.masterCalendarSessions?.length || 0, 'Clinical appointments', new Date().toISOString()],
-    ['Partnerships', 'University Inquiries', state.universityContacts?.length || 0, 'Campus collaboration requests', new Date().toISOString()],
+    ['Quizzes & Check-ins', 'Total Assessments Administered', m.totalSubmissions || 0, 'Completed quizzes and check-ins', new Date().toISOString()],
+    ['TalkMindly Safety', 'Flagged Posts Awaiting Review', state.overviewCounts.talkFlagged ?? 0, 'Moderation queue', new Date().toISOString()],
+    ['Student Registry', 'Registered Students', state.studentsTotal ?? 0, 'Enrolled student accounts', new Date().toISOString()],
+    ['Counselor Network', 'Active Clinical Counselors', state.overviewCounts.activeCounselors ?? (state.counselors || []).filter(c => c.status === 'ACTIVE').length, 'Active telehealth providers', new Date().toISOString()],
+    ['Counselor Network', 'Total Counselor Applications', state.overviewCounts.counselorApps.total, 'Inbound onboarding applications', new Date().toISOString()],
+    ['Appointments', 'Total Master Calendar Sessions', state.masterCalendarTotal ?? state.masterCalendarSessions?.length ?? 0, 'Clinical appointments', new Date().toISOString()],
+    ['Partnerships', 'University Inquiries', state.overviewCounts.universityRequests.total, 'Campus collaboration requests', new Date().toISOString()],
     ['Support', 'General Visitor Inquiries', state.generalContacts?.length || 0, 'Contact requests logged', new Date().toISOString()],
     ['Student Voice', 'Platform Feedback Reviews', state.feedbacks?.length || 0, 'Student experience reviews', new Date().toISOString()]
   ];
@@ -6276,14 +6502,13 @@ window.exportDashboardSummaryCSV = async function() {
 
 // 2. Students CSV
 window.exportStudentsCSV = async function() {
+  // The loaded table is only one page; an export fetches the whole roster (API cap 2000).
   let list = state.students;
-  if (!list || list.length === 0) {
-    try {
-      const res = await apiFetch('/admin/students');
-      if (res && res.students) list = res.students;
-    } catch (e) {
-      console.warn('Failed to prefetch students for CSV:', e);
-    }
+  try {
+    const res = await apiFetch('/admin/students');
+    if (res && res.students) list = res.students;
+  } catch (e) {
+    console.warn('Failed to fetch students for CSV:', e);
   }
   const rows = (list || []).map(s => [
     s.id,
@@ -6389,14 +6614,13 @@ window.exportCounselorsCSV = async function() {
 
 // 6. Master Calendar Sessions CSV
 window.exportSessionsCSV = async function() {
+  // The loaded table is only one page; an export fetches every session (API cap 2000).
   let list = state.masterCalendarSessions;
-  if (!list || list.length === 0) {
-    try {
-      const res = await apiFetch('/v1/admin/calendar');
-      if (res && res.data) list = res.data;
-    } catch (e) {
-      console.warn('Failed to prefetch calendar sessions for CSV:', e);
-    }
+  try {
+    const res = await apiFetch('/v1/admin/calendar');
+    if (res && res.data) list = res.data;
+  } catch (e) {
+    console.warn('Failed to fetch calendar sessions for CSV:', e);
   }
   const rows = (list || []).map(s => {
     const counselorUser = s.counselor?.user;
