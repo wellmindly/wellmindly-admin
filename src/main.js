@@ -185,7 +185,7 @@ function showAppDialog({
   cancelText = 'Cancel',
   danger = false,
   icon,
-  input = null // { label, placeholder, required, multiline }
+  input = null // { label, placeholder, required, multiline, maxLength }
 } = {}) {
   return new Promise((resolve) => {
     const previouslyFocused = document.activeElement;
@@ -228,6 +228,7 @@ function showAppDialog({
       field = box.querySelector('textarea');
       field.placeholder = input.placeholder || '';
       if (!input.multiline) field.rows = 2;
+      if (input.maxLength) field.maxLength = input.maxLength;
     }
 
     const close = (result) => {
@@ -971,7 +972,9 @@ async function apiRequest(endpoint, options = {}) {
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.error?.message || data.error || data.message || `HTTP error! Status: ${response.status}`);
+    const httpError = new Error(data.error?.message || data.error || data.message || `HTTP error! Status: ${response.status}`);
+    httpError.status = response.status;
+    throw httpError;
   }
 
   return await response.json();
@@ -4321,13 +4324,17 @@ function renderFlaggedQueue() {
               </button>
             </div>
             <div style="display: flex; gap: 4px;">
-              <button onclick="escalateModeration('note', '${note.id}', 'counselor', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Saves a note in this browser only. Does not notify the counselor team.">
-                <i class="bx bx-user-voice"></i> Note: Counselor
+              <button onclick="escalateModeration('note', '${note.id}', 'counselor', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
+                <i class="bx bx-user-voice"></i> Escalate: Counselor
               </button>
-              <button onclick="escalateModeration('note', '${note.id}', 'crisis', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Saves a note in this browser only. Does not alert anyone or send help.">
-                <i class="bx bx-shield-quarter"></i> Note: Crisis
+              <button onclick="escalateModeration('note', '${note.id}', 'crisis', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
+                <i class="bx bx-shield-quarter"></i> Escalate: Crisis
               </button>
             </div>
+            <button onclick="toggleEscalationHistory('${note.id}')" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
+              <i class="bx bx-history"></i> Escalation history
+            </button>
+            <div id="esc-history-${note.id}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
           </div>
         </td>
       </tr>
@@ -4388,13 +4395,17 @@ function renderFlaggedQueue() {
               </button>
             </div>
             <div style="display: flex; gap: 4px;">
-              <button onclick="escalateModeration('reply', '${reply.id}', 'counselor', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Saves a note in this browser only. Does not notify the counselor team.">
-                <i class="bx bx-user-voice"></i> Note: Counselor
+              <button onclick="escalateModeration('reply', '${reply.id}', 'counselor', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
+                <i class="bx bx-user-voice"></i> Escalate: Counselor
               </button>
-              <button onclick="escalateModeration('reply', '${reply.id}', 'crisis', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Saves a note in this browser only. Does not alert anyone or send help.">
-                <i class="bx bx-shield-quarter"></i> Note: Crisis
+              <button onclick="escalateModeration('reply', '${reply.id}', 'crisis', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
+                <i class="bx bx-shield-quarter"></i> Escalate: Crisis
               </button>
             </div>
+            <button onclick="toggleEscalationHistory('${reply.id}')" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
+              <i class="bx bx-history"></i> Escalation history
+            </button>
+            <div id="esc-history-${reply.id}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
           </div>
         </td>
       </tr>
@@ -4434,50 +4445,72 @@ window.resolveModeration = async function(type, itemId, action, contentExcerpt =
   }
 };
 
-// Moderation Escalation: Counselor Referral or Crisis Emergency Protocol
+// Moderation Escalation: Counselor Referral or Crisis Team.
+// Posts to the backend, which writes an audit row and emails the team.
 window.escalateModeration = async function(type, itemId, level, contentExcerpt = '', authorNick = '') {
-  if (level === 'counselor') {
-    const auditEntry = {
-      id: 'aud_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-      itemType: type.toUpperCase(),
-      contentExcerpt: (contentExcerpt || 'Flagged message').slice(0, 80) + '...',
-      action: 'Counselor follow-up noted (local only)',
-      note: `Marked for counselor follow-up for peer "${authorNick || 'Anonymous'}" (local record only; no one was notified).`,
-      resolvedAt: new Date().toISOString()
-    };
+  const isCrisis = level === 'crisis';
+  const note = await promptDialog({
+    title: isCrisis ? `Escalate to the crisis team: "${authorNick}"` : `Escalate to the counselor team: "${authorNick}"`,
+    message: 'The team is emailed the post ID and your note, not the post text. An audit entry is recorded under your name.',
+    confirmText: isCrisis ? 'Escalate: Crisis' : 'Escalate: Counselor',
+    danger: isCrisis,
+    icon: isCrisis ? 'bx-error-alt' : 'bx-user-voice',
+    input: { label: 'Note for the team (optional, up to 1000 characters)', placeholder: 'What should the team know?', required: false, multiline: true, maxLength: 1000 }
+  });
+  if (note === null) return; // Dialog dismissed
 
-    state.moderationAuditLog.unshift(auditEntry);
-    localStorage.setItem('wellmindly_moderation_audit_log', JSON.stringify(state.moderationAuditLog));
-    renderModerationAuditLog();
+  const body = { kind: isCrisis ? 'crisis' : 'counselor' };
+  if (note) body.note = note.slice(0, 1000);
 
-    // There is no backend escalation endpoint: this only writes the local audit
-    // log. Say so, rather than implying the clinical team was alerted.
-    showToast(`Marked for counselor follow-up (saved in this browser only). No one has been notified automatically: contact the counselor team directly about "${authorNick}".`, 'warning', 8000);
-  } else if (level === 'crisis') {
-    const isConfirmed = await confirmDialog({
-      title: `Crisis escalation for "${authorNick}"`,
-      message: 'This records the escalation in this browser\'s moderation log only. It does NOT alert anyone or dispatch emergency resources.\n\nAfter confirming, follow the crisis escalation procedure in the Policy Guide and contact the on-call counselor / emergency services yourself.',
-      confirmText: 'Save Local Note',
-      danger: true,
-      icon: 'bx-error-alt'
-    });
-    if (!isConfirmed) return;
-
-    const auditEntry = {
-      id: 'aud_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-      itemType: type.toUpperCase(),
-      contentExcerpt: (contentExcerpt || 'Distress message').slice(0, 80) + '...',
-      action: 'Crisis noted (local only, no alert sent)',
-      note: `Crisis escalation recorded for peer "${authorNick}" (local record only; manual follow-up required).`,
-      resolvedAt: new Date().toISOString()
-    };
-
-    state.moderationAuditLog.unshift(auditEntry);
-    localStorage.setItem('wellmindly_moderation_audit_log', JSON.stringify(state.moderationAuditLog));
-    renderModerationAuditLog();
-
-    showToast(`Crisis escalation recorded locally for "${authorNick}". No alert was sent: follow the crisis escalation procedure now.`, 'error', 10000);
+  try {
+    await apiRequest(`/admin/talk/${encodeURIComponent(itemId)}/escalate`, { method: 'POST', body: JSON.stringify(body) });
+  } catch (err) {
+    const msg = String(err && err.message || '');
+    if (err.status === 403) showToast('You do not have permission to escalate posts.', 'error');
+    else if (err.status === 404) showToast('This post no longer exists, so it could not be escalated.', 'error');
+    else if (err.status === 429) showToast('Too many escalations. Wait a few minutes and try again.', 'warning', 6000);
+    else showToast(`Escalation failed: ${msg || 'unknown error'}. Nothing was sent.`, 'error', 6000);
+    return;
   }
+
+  showToast('Escalated \u2014 the team has been emailed', 'success', 5000);
+  const box = document.getElementById(`esc-history-${itemId}`);
+  if (box) loadEscalationHistory(itemId, true);
+};
+
+// Escalation history for one post, from the audit log. Everything is escaped.
+async function loadEscalationHistory(itemId, forceOpen = false) {
+  const box = document.getElementById(`esc-history-${itemId}`);
+  if (!box) return;
+  if (forceOpen) box.classList.remove('hidden');
+  box.innerHTML = '<span style="color: rgba(255,255,255,0.5);">Loading...</span>';
+  try {
+    const res = await apiRequest(`/admin/talk/${encodeURIComponent(itemId)}/escalations`);
+    const rows = Array.isArray(res?.escalations) ? res.escalations : [];
+    if (rows.length === 0) {
+      box.innerHTML = '<span style="color: rgba(255,255,255,0.5);">No escalations recorded for this post.</span>';
+      return;
+    }
+    box.innerHTML = rows.map(r => {
+      const kind = r.kind === 'crisis' ? 'Crisis' : r.kind === 'counselor' ? 'Counselor' : r.kind === 'auto' ? 'Automatic crisis flag' : 'Escalation';
+      const when = r.createdAt ? `${formatDateString(r.createdAt)} ${new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+      return `<div style="border-top: 1px solid rgba(255,255,255,0.08); padding: 5px 0; word-break: break-word;">
+        <strong style="color: white;">${escapeHtml(kind)}</strong>
+        <span style="color: rgba(255,255,255,0.5);"> ${escapeHtml(when)} · ${escapeHtml(r.actorName || 'System')}</span>
+        ${r.note ? `<div style="color: #cbd5e1; margin-top: 2px;">${escapeHtml(r.note)}</div>` : ''}
+      </div>`;
+    }).join('');
+  } catch (err) {
+    const msg = String(err && err.message || '');
+    box.innerHTML = `<span style="color: #f87171;">${escapeHtml(err.status === 403 ? 'You do not have permission to view escalations.' : 'Could not load escalation history.')}</span>`;
+  }
+}
+
+window.toggleEscalationHistory = function(itemId) {
+  const box = document.getElementById(`esc-history-${itemId}`);
+  if (!box) return;
+  if (box.classList.contains('hidden')) loadEscalationHistory(itemId, true);
+  else box.classList.add('hidden');
 };
 
 // Render Moderation Audit History Log
