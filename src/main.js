@@ -92,7 +92,7 @@ const state = {
 
 // Pagination, Search, and Filter states
 const pagState = {
-  students: { page: 1, pageSize: 6 },
+  students: { page: 1, pageSize: 25 },
   feedbacks: { page: 1, pageSize: 5 },
   qdSubmissions: { page: 1, pageSize: 5 },
   studentHistory: { page: 1, pageSize: 4 },
@@ -126,6 +126,12 @@ const filterState = {
   generalContacts: { status: '' },
   masterCalendar: { status: '' }
 };
+
+// Remove every toast on screen (e.g. a failed-login toast must not outlive a successful login).
+function clearToasts() {
+  const container = document.getElementById('admin-toast-container');
+  if (container) container.replaceChildren();
+}
 
 // Global Toast Notification Dispatcher
 function showToast(message, type = 'info', duration = 3500) {
@@ -761,6 +767,7 @@ async function handleLogin(e) {
   const password = passwordInput.value;
 
   loginError.classList.add('hidden');
+  clearToasts();
   if (submitBtn) {
     submitBtn.disabled = true;
     submitBtn.innerHTML = `<span>Connecting to Command Center...</span><i class="bx bx-loader-alt bx-spin"></i>`;
@@ -3077,7 +3084,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
           <a href="mailto:${escapeHtml(item.email)}?subject=WellMindly%20Campus%20Partnership%20Discussion" class="btn-view-details" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" title="Send Direct Outreach Email">
             <i class="bx bx-envelope"></i> Email
           </a>
-          <button class="btn-view-details" onclick="deleteInquiry('university', '${item.id}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete Request">
+          <button class="btn-view-details" onclick="deleteInquiry('university', '${item.id}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete Request" aria-label="Delete partnership request">
             <i class="bx bx-trash"></i>
           </button>
         </div>
@@ -3231,10 +3238,10 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
             <i class="bx bx-send"></i> ${hasInvite ? 'Resend Invite' : 'Invite'}
           </button>
           ${isInvitation ? `
-          <button class="btn-view-details" onclick="revokeCounselorInvitation('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Revoke invitation">
+          <button class="btn-view-details" onclick="revokeCounselorInvitation('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Revoke invitation" aria-label="Revoke counselor invitation">
             <i class="bx bx-user-x"></i>
           </button>` : `
-          <button class="btn-view-details" onclick="deleteInquiry('counselor', '${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete application">
+          <button class="btn-view-details" onclick="deleteInquiry('counselor', '${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete application" aria-label="Delete counselor application">
             <i class="bx bx-trash"></i>
           </button>`}
         </div>
@@ -3558,13 +3565,13 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
             <button class="btn-view-details" onclick="openInquiryDetails('general', '${item.id}')" title="Inspect Full Inquiry">
               <i class="bx bx-show"></i> View
             </button>
-            <button class="btn-view-details" onclick="toggleGeneralInquiryStatus('${item.id}')" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34d399;" title="Toggle Resolved State">
+            <button class="btn-view-details" onclick="toggleGeneralInquiryStatus('${item.id}')" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34d399;" title="Toggle Resolved State" aria-label="Mark inquiry resolved or pending">
               <i class="bx bx-check"></i>
             </button>
-            <a href="mailto:${escapeHtml(item.email)}?subject=Re:%20${encodeURIComponent(item.subject || 'WellMindly Support Inquiry')}" class="btn-view-details" style="background: rgba(99, 102, 241, 0.15); border-color: rgba(99, 102, 241, 0.3); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center;" title="Direct Email Reply">
+            <a href="mailto:${escapeHtml(item.email)}?subject=Re:%20${encodeURIComponent(item.subject || 'WellMindly Support Inquiry')}" class="btn-view-details" style="background: rgba(99, 102, 241, 0.15); border-color: rgba(99, 102, 241, 0.3); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center;" title="Direct Email Reply" aria-label="Reply by email">
               <i class="bx bx-reply"></i>
             </a>
-            <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444;" title="Delete Inquiry">
+            <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444;" title="Delete Inquiry" aria-label="Delete inquiry">
               <i class="bx bx-trash"></i>
             </button>
           </div>
@@ -4282,7 +4289,7 @@ function renderAdminRoomsList(rooms) {
           ${escapeHtml(room.description || 'No description provided')}
         </div>
       </div>
-      <button onclick="deleteTalkRoom('${room.id}')" title="Delete Support Room" class="btn-secondary" style="padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1); color: #f87171; cursor: pointer; display: flex; align-items: center;">
+      <button onclick="deleteTalkRoom('${room.id}')" title="Delete Support Room" aria-label="${escapeHtml('Delete room ' + room.name)}" class="btn-secondary" style="padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1); color: #f87171; cursor: pointer; display: flex; align-items: center;">
         <i class="bx bx-trash"></i>
       </button>
     </div>
@@ -5428,7 +5435,7 @@ function renderMasterCalendar() {
           <div style="display: flex; gap: 6px; justify-content: flex-end;">
             <button class="btn-view-details" onclick="openAppointmentModal('${s.id}')">Inspect</button>
             <button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8;">Move</button>
-            <button class="btn-view-details" onclick="deleteSessionAdmin('${s.id}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
+            <button class="btn-view-details" onclick="deleteSessionAdmin('${s.id}')" title="Remove session" aria-label="Remove session" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
           </div>
         </td>
       `;
@@ -5732,7 +5739,7 @@ function renderAllowedDomainsTable() {
           <span style="color: #94a3b8; font-size: 12px;">${formattedDate}</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small btn-delete-domain" data-id="${item.id}" data-domain="${escapeHtml(item.domain)}" title="Delete domain" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
+          <button class="btn-secondary small btn-delete-domain" data-id="${item.id}" data-domain="${escapeHtml(item.domain)}" title="Delete domain" aria-label="Remove allowed domain" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
@@ -5796,7 +5803,7 @@ function renderBypassEmailsTable() {
           <span style="color: #94a3b8; font-size: 12px;">${formattedDate}</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small btn-delete-bypass" data-id="${item.id}" data-email="${escapeHtml(item.email)}" title="Delete bypass account" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
+          <button class="btn-secondary small btn-delete-bypass" data-id="${item.id}" data-email="${escapeHtml(item.email)}" title="Delete bypass account" aria-label="Remove bypass email" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
