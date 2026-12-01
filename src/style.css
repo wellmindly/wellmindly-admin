@@ -1686,7 +1686,35 @@ body {
 /* Table layout */
 .table-container {
   padding: 0;
-  overflow: hidden;
+  /* Wide tables scroll inside their card instead of being clipped; the
+     actions column stays pinned so every button stays reachable. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+/* Pin the last (actions) column of any table that right-aligns it. */
+.data-table th.text-right:last-child,
+.data-table td.text-right:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: hsl(222, 40%, 8%);
+  box-shadow: -10px 0 12px -8px rgba(0, 0, 0, 0.55);
+}
+.data-table th.text-right:last-child { z-index: 2; }
+.data-table tbody tr:hover td.text-right:last-child { background: hsl(222, 32%, 11%); }
+
+/* Grid children must be allowed to shrink, or a wide table pushes the page sideways. */
+.section-card,
+.moderation-layout > *,
+.tab-pane .glass-card { min-width: 0; }
+
+/* Narrow-desktop layouts: give the flagged queue and the access-control tables the full width. */
+@media (max-width: 1600px) {
+  .moderation-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .access-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
 .data-table {
