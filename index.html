@@ -240,9 +240,9 @@
                   <span class="kpi-badge badge-critical pulse-badge"><i class="bx bx-error-circle"></i> Attention</span>
                 </div>
                 <div class="kpi-data">
-                  <h3>Critical Alerts</h3>
+                  <h3>Flagged Posts</h3>
                   <p class="kpi-value text-critical" id="kpi-critical">-</p>
-                  <p class="kpi-meta text-critical-subtle"><i class="bx bx-bell"></i> TalkMindly posts awaiting review</p>
+                  <p class="kpi-meta text-critical-subtle"><i class="bx bx-bell"></i> In the TalkMindly moderation queue</p>
                 </div>
               </div>
             </div>
@@ -365,7 +365,7 @@
             <div class="filter-bar glass-card">
               <div class="search-box">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-student" placeholder="Search this page by name, email, or domain..." />
+                <input type="text" id="search-student" placeholder="Search students by name or email..." />
               </div>
               <div class="filter-group">
                 <select id="filter-student-university" class="form-select">
@@ -1248,7 +1248,7 @@
                 <div class="kpi-data">
                   <h3>Upcoming / Active</h3>
                   <p class="kpi-value text-amber" id="kpi-cal-upcoming">0</p>
-                  <p class="kpi-meta text-secondary">Confirmed, on this page</p>
+                  <p class="kpi-meta text-secondary">Confirmed or in progress, from today</p>
                 </div>
               </div>
               <div class="kpi-card glow-card">
@@ -1256,7 +1256,7 @@
                 <div class="kpi-data">
                   <h3>Completed Sessions</h3>
                   <p class="kpi-value text-emerald" id="kpi-cal-completed">0</p>
-                  <p class="kpi-meta text-secondary">Conducted, on this page</p>
+                  <p class="kpi-meta text-secondary">Conducted, all time</p>
                 </div>
               </div>
               <div class="kpi-card glow-card">
@@ -1292,9 +1292,14 @@
             <div class="filter-bar glass-card" style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 20px;">
               <div class="search-box" style="flex: 1; min-width: 260px;">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-master-calendar" placeholder="Search this page by student or counselor..." />
+                <input type="text" id="search-master-calendar" placeholder="Search sessions by student or counselor..." />
               </div>
               <div class="filter-group" style="margin: 0;">
+                <select id="filter-calendar-scope" class="form-select" aria-label="Show sessions" style="padding: 10px 14px; font-size: 13px; margin-right: 8px;">
+                  <option value="upcoming">Upcoming (from today)</option>
+                  <option value="past">Past</option>
+                  <option value="all">All sessions</option>
+                </select>
                 <select id="filter-calendar-status" class="form-select" style="padding: 10px 14px; font-size: 13px;">
                   <option value="">All Session Statuses</option>
                   <option value="CONFIRMED">🟢 Confirmed / Upcoming</option>
@@ -1347,7 +1352,7 @@
 
             <div id="calendar-empty-state" class="text-center py-20 text-secondary hidden" style="padding: 40px 0; color: rgba(255,255,255,0.4);">
               <i class="bx bx-calendar-x" style="font-size: 32px; color: hsl(var(--primary-teal)); margin-bottom: 8px; display: block;"></i>
-              <span style="font-size: 13px; font-weight: 600;">No clinical sessions matching filter criteria.</span>
+              <span style="font-size: 13px; font-weight: 600;">No sessions match your search or filters.</span>
             </div>
           </div>
 

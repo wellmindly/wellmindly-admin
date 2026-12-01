@@ -3005,3 +3005,19 @@ body {
   .auth-wrapper .auth-badge-role { display: none; }
   .auth-wrapper .auth-header { margin-bottom: 12px; }
 }
+
+/* Failed tab load */
+.tab-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  font-size: 13px;
+}
+.tab-error i { font-size: 18px; }
+.tab-error-text { flex: 1; }
