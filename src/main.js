@@ -117,7 +117,7 @@ const searchState = {
 
 
 const filterState = {
-  feedbacks: { rating: '', wouldUse: '', reachFirst: '' },
+  feedbacks: { rating: '', helpful: '', wouldUse: '', reachFirst: '' },
   qdSubmissions: { severity: '' },
   students: { university: '', risk: '' },
   moderation: { reason: '' },
@@ -451,6 +451,16 @@ function setupEventHandlers() {
   if (filterFeedbackRating) {
     filterFeedbackRating.addEventListener('change', (e) => {
       filterState.feedbacks.rating = e.target.value;
+      pagState.feedbacks.page = 1;
+      renderFeedbackList();
+    });
+  }
+
+  // Dropdown filter: Helpful / Not helpful (thumbs feedback)
+  const filterHelpful = document.getElementById('filter-feedback-helpful');
+  if (filterHelpful) {
+    filterHelpful.addEventListener('change', (e) => {
+      filterState.feedbacks.helpful = e.target.value;
       pagState.feedbacks.page = 1;
       renderFeedbackList();
     });
@@ -2217,6 +2227,7 @@ function renderFeedbackList() {
   const fRating = filterState.feedbacks.rating;
   const fWouldUse = filterState.feedbacks.wouldUse;
   const fReachFirst = filterState.feedbacks.reachFirst;
+  const fHelpful = filterState.feedbacks.helpful;
 
   // 1. Calculate Full Platform Smiley Sentiment Metrics across all feedbacks
   const totalAll = allFeedbacks.length;
@@ -2244,6 +2255,22 @@ function renderFeedbackList() {
   const detractors = (counts[1] || 0) + (counts[2] || 0);
   const npsScore = ratedCount > 0 ? Math.round(((promoters - detractors) / ratedCount) * 100) : null;
   const positiveRate = ratedCount > 0 ? Math.round((promoters / ratedCount) * 100) : null;
+
+  // Thumbs summary (rows from the thumbs rating, not the legacy survey)
+  let helpfulCount = 0;
+  let notHelpfulCount = 0;
+  allFeedbacks.forEach(f => {
+    const kind = getFeedbackKind(f);
+    if (kind === 'helpful') helpfulCount++;
+    else if (kind === 'not_helpful') notHelpfulCount++;
+  });
+  const thumbsTotal = helpfulCount + notHelpfulCount;
+  const helpfulSummaryEl = document.getElementById('feedback-helpful-summary');
+  if (helpfulSummaryEl) {
+    helpfulSummaryEl.textContent = thumbsTotal > 0
+      ? `${Math.round((helpfulCount / thumbsTotal) * 100)}% helpful (${helpfulCount} 👍 / ${notHelpfulCount} 👎)`
+      : 'No thumbs ratings yet';
+  }
 
   // Update KPI strip
   const totalCountEl = document.getElementById('feedback-total-count');
@@ -2293,14 +2320,16 @@ function renderFeedbackList() {
     const textMatch = !q || name.includes(q) || email.includes(q) || comments.includes(q) || quizTitle.includes(q);
     if (!textMatch) return false;
 
-    // Parse structured survey questions
-    const survey = parseFeedbackComments(fb.comments);
-    
-    // Would Use
-    if (fWouldUse && survey.q3 !== fWouldUse) return false;
+    // Helpful / Not helpful (thumbs rows only)
+    const kind = getFeedbackKind(fb);
+    if (fHelpful && kind !== fHelpful) return false;
 
-    // Reach First
-    if (fReachFirst && survey.q4 !== fReachFirst) return false;
+    // Legacy survey filters only narrow legacy survey rows; thumbs rows stay visible.
+    if (kind === 'legacy') {
+      const survey = parseFeedbackComments(fb.comments);
+      if (fWouldUse && survey.q3 !== fWouldUse) return false;
+      if (fReachFirst && survey.q4 !== fReachFirst) return false;
+    }
 
     return true;
   });
@@ -2346,6 +2375,8 @@ function renderFeedbackList() {
     const initials = studentName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
     const quizTitle = fb.result?.quiz?.title || 'General Platform';
 
+    const kind = getFeedbackKind(fb);
+    const isLegacy = kind === 'legacy';
     const rScore = Math.min(5, Math.max(1, fb.rating || 5));
     const smileyInfo = smileyMap[rScore] || smileyMap[5];
 
@@ -2356,15 +2387,38 @@ function renderFeedbackList() {
     }
 
     // Parse answers map
-    const survey = parseFeedbackComments(fb.comments);
+    const survey = isLegacy ? parseFeedbackComments(fb.comments) : null;
     const isCritical = fb.rating <= 2;
     const highlightClass = isCritical ? 'style="border-left: 3px solid #ef4444; background: rgba(239, 68, 68, 0.03);"' : '';
 
     // Show short excerpt of Q1 (first feelings)
     // Survey answers are free text typed by students: escape before injecting.
-    const shortQ1 = survey.q1
-      ? escapeHtml(survey.q1.length > 55 ? survey.q1.substring(0, 52) + '...' : survey.q1)
+    const commentText = isLegacy ? survey.q1 : (fb.comments || '').trim();
+    const shortQ1 = commentText
+      ? escapeHtml(isLegacy && commentText.length > 55 ? commentText.substring(0, 52) + '...' : commentText)
       : '<em style="color: rgba(255,255,255,0.3);">No commentary written</em>';
+
+    // Rating cell: thumbs for new rows, stars + smiley for legacy 1-5 rows
+    const dash = '<span style="color: rgba(255,255,255,0.3);">—</span>';
+    let ratingCell;
+    if (kind === 'helpful' || kind === 'not_helpful') {
+      const helpful = kind === 'helpful';
+      ratingCell = `
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 12.5px; font-weight: 600; color: ${helpful ? '#10b981' : '#ef4444'};">${helpful ? 'Helpful 👍' : 'Not helpful 👎'}</span>
+        </div>`;
+    } else if (kind === 'other') {
+      ratingCell = `<span style="font-size: 12.5px; font-weight: 600; color: white;">${escapeHtml(String(fb.rating ?? '—'))}</span>`;
+    } else {
+      ratingCell = `
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 18px;">${smileyInfo.emoji}</span>
+          <div>
+            <div style="display: flex; gap: 1px; font-size: 11px;">${ratingStars}</div>
+            <span style="font-size: 10px; color: ${smileyInfo.color}; font-weight: 600;">${smileyInfo.label}</span>
+          </div>
+        </div>`;
+    }
 
     row.innerHTML = `
       <td ${highlightClass}>
@@ -2379,20 +2433,12 @@ function renderFeedbackList() {
         </div>
       </td>
       <td><span class="quiz-category-badge" style="background: rgba(255,255,255,0.05); color: white; border: 1px solid rgba(255,255,255,0.1); font-size: 11.5px;">${escapeHtml(quizTitle)}</span></td>
-      <td>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 18px;">${smileyInfo.emoji}</span>
-          <div>
-            <div style="display: flex; gap: 1px; font-size: 11px;">${ratingStars}</div>
-            <span style="font-size: 10px; color: ${smileyInfo.color}; font-weight: 600;">${smileyInfo.label}</span>
-          </div>
-        </div>
-      </td>
-      <td><span class="cell-primary" style="font-size: 12.5px;">${escapeHtml(survey.q3 || 'Undecided')}</span></td>
-      <td><span class="status-chip indigo">${escapeHtml(survey.q4 || 'General')}</span></td>
+      <td>${ratingCell}</td>
+      <td>${isLegacy ? `<span class="cell-primary" style="font-size: 12.5px;">${escapeHtml(survey.q3 || 'Undecided')}</span>` : dash}</td>
+      <td>${isLegacy ? `<span class="status-chip indigo">${escapeHtml(survey.q4 || 'General')}</span>` : dash}</td>
       <td><p style="font-size: 12px; color: #cbd5e1; margin: 0; max-width: 240px; line-height: 1.4;">${shortQ1}</p></td>
       <td class="text-right">
-        <button class="btn-view-details" onclick="openSurveyModal('${fb.id}')" title="Inspect Full 6-Question Survey">
+        <button class="btn-view-details" onclick="openSurveyModal('${escapeHtml(String(fb.id))}')" title="Inspect feedback details">
           <i class="bx bx-detail"></i> Inspect
         </button>
       </td>
@@ -2421,7 +2467,8 @@ function parseFeedbackComments(comments) {
     q3: '', // would use
     q4: '', // reach first
     q5: '', // felt off
-    q6: ''  // changes
+    q6: '', // changes
+    legacy: false // true when the text is the old 6-question survey template
   };
   
   if (!comments) return result;
@@ -2442,12 +2489,26 @@ function parseFeedbackComments(comments) {
     }
   });
 
+  result.legacy = !!(result.q1 || result.q2 || result.q3 || result.q4 || result.q5 || result.q6);
+
   // Fallback if not matching formatted template
   if (!result.q1 && !result.q3 && !result.q4) {
     result.q1 = comments;
   }
   
   return result;
+}
+
+// Classify a feedback row. Legacy rows carry the serialized 6-question survey in
+// `comments`; newer rows are a thumbs rating (5 = helpful, 1 = not helpful) with
+// an optional free-text comment.
+//   'legacy' | 'helpful' | 'not_helpful' | 'other' (non-survey row with rating 2-4)
+function getFeedbackKind(fb) {
+  if (parseFeedbackComments(fb.comments).legacy) return 'legacy';
+  const r = Number(fb.rating);
+  if (r === 5) return 'helpful';
+  if (r === 1) return 'not_helpful';
+  return 'other';
 }
 
 // Survey Detailed Answers Modal
@@ -2464,6 +2525,19 @@ function openSurveyModal(feedbackId) {
   const survey = parseFeedbackComments(fb.comments);
   const container = document.getElementById('survey-answers-container');
   container.innerHTML = '';
+
+  if (!survey.legacy) {
+    const kind = getFeedbackKind(fb);
+    const label = kind === 'helpful' ? 'Helpful 👍' : kind === 'not_helpful' ? 'Not helpful 👎' : `Rating ${fb.rating ?? '—'}`;
+    const block = document.createElement('div');
+    block.className = 'survey-question-block';
+    block.innerHTML = `
+      <div class="survey-q-title">${escapeHtml(label)}</div>
+      <div class="survey-q-ans">${fb.comments && fb.comments.trim() ? escapeHtml(fb.comments) : 'No comment written'}</div>
+    `;
+    container.appendChild(block);
+    return;
+  }
 
   const questionsBlueprint = [
     { key: 'q1', text: '1. In the first few seconds, what did you feel?' },
@@ -6332,12 +6406,12 @@ window.exportFeedbackCSV = async function() {
     f.id,
     f.student ? `${f.student.firstName || ''} ${f.student.lastName || ''}`.trim() : 'Anonymous Student',
     f.student?.email || 'N/A',
-    f.rating ?? 5,
+    ({ helpful: 'Helpful', not_helpful: 'Not helpful' })[getFeedbackKind(f)] || (f.rating ?? ''),
     f.category || 'General Platform',
     (f.comments || f.message || '').replace(/\r?\n/g, ' '),
     f.createdAt ? formatDateString(f.createdAt) : 'N/A'
   ]);
-  downloadCSV('wellmindly-student-feedbacks', ['Feedback ID', 'Student Name', 'Student Email', 'Rating (1-5)', 'Category', 'Comments', 'Submitted Date'], rows);
+  downloadCSV('wellmindly-student-feedbacks', ['Feedback ID', 'Student Name', 'Student Email', 'Rating', 'Category', 'Comments', 'Submitted Date'], rows);
 };
 
 // 10. Dual Feedback Analytics CSV
