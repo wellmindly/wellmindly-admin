@@ -728,10 +728,12 @@ function checkAuthentication() {
   if (state.token) {
     loginContainer.classList.add('hidden');
     appContainer.classList.remove('hidden');
+    setPageTitle((TAB_TITLES[state.activeTab] || TAB_TITLES.overview).breadcrumb);
     loadDashboardData();
   } else {
     loginContainer.classList.remove('hidden');
     appContainer.classList.add('hidden');
+    setPageTitle('Sign in');
   }
 }
 
@@ -800,6 +802,29 @@ async function handleLogout() {
   }
 }
 
+const TAB_TITLES = {
+  overview: { breadcrumb: 'Overview', title: 'Dashboard Overview', subtitle: 'Live telemetry, student metrics, and assessment trends across WellMindly.' },
+  students: { breadcrumb: 'Student Registry', title: 'Student Directory', subtitle: 'Browse student profiles, crisis signals, and longitudinal check-in timelines.' },
+  quizzes: { breadcrumb: 'Assessments Hub', title: 'Interactive Assessments & Screeners', subtitle: 'Inspect clinical blueprints, diagnostic thresholds, and submitted answer sheets.' },
+  moderation: { breadcrumb: 'TalkMindly Safety', title: 'TalkMindly Safety & Moderation', subtitle: 'Review anonymous peer chat flags, track AI costs, and manage TalkRooms.' },
+  counselors: { breadcrumb: 'Counselor Applications', title: 'Counselor Onboarding Applications', subtitle: 'Review therapist and student coach verification credentials and applications.' },
+  'counselor-mgmt': { breadcrumb: 'Counselor Directory', title: 'Counselor Portal Provisioning', subtitle: 'Invite new counselors, manage credentials, and toggle clinical account statuses.' },
+  'master-calendar': { breadcrumb: 'Master Calendar', title: 'Master Sessions Calendar', subtitle: 'Cross-counselor schedule management, room links, and session status filters.' },
+  'dual-feedback': { breadcrumb: 'Dual Feedback', title: 'Dual Feedback Analytics', subtitle: 'Inspect Student-to-Counselor ratings and Counselor clinical evaluations.' },
+  university: { breadcrumb: 'University Requests', title: 'University Onboarding Inquiries', subtitle: 'Review and manage collaboration requests from university administrations.' },
+  contacts: { breadcrumb: 'General Contacts', title: 'General Inquiries & Support', subtitle: 'Review and manage student, parent, and institutional contact submissions.' },
+  feedback: { breadcrumb: 'Feedback Analytics', title: 'Product & Platform Feedback', subtitle: 'Student reviews, feature sentiment, and clinical experience survey ratings.' },
+  'access-control': { breadcrumb: 'Access Control', title: 'Student Access Control', subtitle: 'Manage allowed university domains and bypass student email accounts for human counseling.' },
+  policies: { breadcrumb: 'Policy Guide', title: 'Unified Policy & Governance Guide', subtitle: 'Central operational manual for student privacy, crisis escalation, ethics, and platform regulations.' }
+};
+
+const SITE_SUFFIX = 'WellMindly Admin';
+
+// Per-view document title, e.g. "Overview — WellMindly Admin".
+function setPageTitle(label) {
+  document.title = `${label} \u2014 ${SITE_SUFFIX}`;
+}
+
 // Switch Tab Pane
 function switchTab(tabName) {
   state.activeTab = tabName;
@@ -835,24 +860,10 @@ function switchTab(tabName) {
   const viewSubtitle = document.getElementById('view-subtitle');
   const breadcrumbCurrent = document.getElementById('breadcrumb-current-tab');
 
-  const tabTitles = {
-    overview: { breadcrumb: 'Overview', title: 'Dashboard Overview', subtitle: 'Live telemetry, student metrics, and assessment trends across WellMindly.' },
-    students: { breadcrumb: 'Student Registry', title: 'Student Directory', subtitle: 'Browse student profiles, crisis signals, and longitudinal check-in timelines.' },
-    quizzes: { breadcrumb: 'Assessments Hub', title: 'Interactive Assessments & Screeners', subtitle: 'Inspect clinical blueprints, diagnostic thresholds, and submitted answer sheets.' },
-    moderation: { breadcrumb: 'TalkMindly Safety', title: 'TalkMindly Safety & Moderation', subtitle: 'Review anonymous peer chat flags, track AI costs, and manage TalkRooms.' },
-    counselors: { breadcrumb: 'Counselor Applications', title: 'Counselor Onboarding Applications', subtitle: 'Review therapist and student coach verification credentials and applications.' },
-    'counselor-mgmt': { breadcrumb: 'Counselor Directory', title: 'Counselor Portal Provisioning', subtitle: 'Invite new counselors, manage credentials, and toggle clinical account statuses.' },
-    'master-calendar': { breadcrumb: 'Master Calendar', title: 'Master Sessions Calendar', subtitle: 'Cross-counselor schedule management, room links, and session status filters.' },
-    'dual-feedback': { breadcrumb: 'Dual Feedback', title: 'Dual Feedback Analytics', subtitle: 'Inspect Student-to-Counselor ratings and Counselor clinical evaluations.' },
-    university: { breadcrumb: 'University Requests', title: 'University Onboarding Inquiries', subtitle: 'Review and manage collaboration requests from university administrations.' },
-    contacts: { breadcrumb: 'General Contacts', title: 'General Inquiries & Support', subtitle: 'Review and manage student, parent, and institutional contact submissions.' },
-    feedback: { breadcrumb: 'Feedback Analytics', title: 'Product & Platform Feedback', subtitle: 'Student reviews, feature sentiment, and clinical experience survey ratings.' },
-    'access-control': { breadcrumb: 'Access Control', title: 'Student Access Control', subtitle: 'Manage allowed university domains and bypass student email accounts for human counseling.' },
-    policies: { breadcrumb: 'Policy Guide', title: 'Unified Policy & Governance Guide', subtitle: 'Central operational manual for student privacy, crisis escalation, ethics, and platform regulations.' }
-  };
 
-  const currentConfig = tabTitles[tabName] || { breadcrumb: tabName, title: tabName, subtitle: '' };
+  const currentConfig = TAB_TITLES[tabName] || { breadcrumb: tabName, title: tabName, subtitle: '' };
   if (breadcrumbCurrent) breadcrumbCurrent.textContent = currentConfig.breadcrumb;
+  setPageTitle(currentConfig.breadcrumb);
   if (viewTitle) viewTitle.textContent = currentConfig.title;
   if (viewSubtitle) viewSubtitle.textContent = currentConfig.subtitle;
 
