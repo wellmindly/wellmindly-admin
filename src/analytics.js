@@ -474,32 +474,32 @@ export function initConsentUI() {
 
     container.innerHTML = `
       ${showBanner ? `
-        <div id="wm-consent-banner" role="region" aria-label="Cookie and Privacy Choices" style="
+        <div id="wm-consent-banner" class="wm-consent-banner" role="region" aria-label="Cookie and Privacy Choices" style="
           position: fixed; bottom: 20px; left: 20px; right: 20px; max-width: 820px; margin: 0 auto;
           background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(255, 255, 255, 0.15);
           backdrop-filter: blur(12px); border-radius: 16px; padding: 20px 24px; z-index: 99999;
           box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6); color: white; font-family: 'Inter', sans-serif;
           display: flex; flex-direction: column; gap: 16px;
         ">
-          <div style="display: flex; align-items: flex-start; gap: 14px;">
-            <div style="background: rgba(16, 185, 129, 0.15); color: #10b981; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; shrink: 0;">
+          <div class="wm-consent-head" style="display: flex; align-items: flex-start; gap: 14px;">
+            <div class="wm-consent-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; shrink: 0;">
               🛡️
             </div>
             <div>
-              <h4 style="margin: 0; font-size: 14px; font-weight: 700; color: white;">Administrative Privacy & Operational Telemetry</h4>
-              <p style="margin: 4px 0 0; font-size: 12px; color: rgba(255, 255, 255, 0.7); line-height: 1.5;">
+              <h4 class="wm-consent-title" style="margin: 0; font-size: 14px; font-weight: 700; color: white;">Administrative Privacy & Operational Telemetry</h4>
+              <p class="wm-consent-text" style="margin: 4px 0 0; font-size: 12px; color: rgba(255, 255, 255, 0.7); line-height: 1.5;">
                 We use strictly necessary cookies for administrative security and authentication. With your permission, aggregate telemetry helps us measure command center navigation. Microsoft Clarity session recordings are strictly excluded from admin areas to protect student registry privacy.
               </p>
             </div>
           </div>
-          <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+          <div class="wm-consent-actions" style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
             <button id="wm-btn-customize" style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); color: white; padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
               Customize
             </button>
             <button id="wm-btn-reject" style="background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.85); padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
               Reject Optional
             </button>
-            <button id="wm-btn-accept" style="background: #10b981; border: none; color: #022c22; padding: 8px 18px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;">
+            <button id="wm-btn-accept" style="background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.85); padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
               Accept All
             </button>
           </div>

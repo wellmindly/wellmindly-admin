@@ -185,6 +185,7 @@ function showAppDialog({
   cancelText = 'Cancel',
   danger = false,
   icon,
+  details = null, // [[label, value], ...] shown as a read-only list under the message
   input = null // { label, placeholder, required, multiline, maxLength }
 } = {}) {
   return new Promise((resolve) => {
@@ -200,6 +201,7 @@ function showAppDialog({
           <div class="app-dialog-icon ${danger ? 'danger' : ''}"><i class="bx"></i></div>
           <h3 class="app-dialog-title"></h3>
           <p class="app-dialog-message"></p>
+          <dl class="app-dialog-details hidden" style="text-align: left; margin: 0 0 16px; padding: 12px 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; font-size: 12.5px; max-height: 40vh; overflow-y: auto;"></dl>
           <div class="app-dialog-input hidden">
             <label class="app-dialog-label"></label>
             <textarea rows="3"></textarea>
@@ -215,6 +217,20 @@ function showAppDialog({
     wrapper.querySelector('.app-dialog-icon i').classList.add(icon || (danger ? 'bx-error' : 'bx-help-circle'));
     wrapper.querySelector('.app-dialog-title').textContent = title;
     wrapper.querySelector('.app-dialog-message').textContent = message;
+    if (details && details.length) {
+      const dl = wrapper.querySelector('.app-dialog-details');
+      dl.classList.remove('hidden');
+      details.forEach(([label, value]) => {
+        const dt = document.createElement('dt');
+        dt.style.cssText = 'font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #94a3b8; margin-top: 8px;';
+        dt.textContent = label;
+        const dd = document.createElement('dd');
+        dd.style.cssText = 'margin: 2px 0 0; color: #e2e8f0; white-space: pre-wrap; word-break: break-word;';
+        dd.textContent = value || 'Not provided';
+        dl.append(dt, dd);
+      });
+      dl.firstElementChild.style.marginTop = '0';
+    }
     const cancelBtn = wrapper.querySelector('.app-dialog-cancel');
     const confirmBtn = wrapper.querySelector('.app-dialog-confirm');
     cancelBtn.textContent = cancelText;
@@ -2280,7 +2296,19 @@ function renderFeedbackList() {
 
   if (totalCountEl) totalCountEl.textContent = totalAll;
   if (avgRatingEl) avgRatingEl.textContent = avgRating === null ? DASH : `${avgRating} / 5.0`;
-  if (npsEl) npsEl.textContent = npsScore === null ? DASH : `${npsScore >= 0 ? '+' : ''}${npsScore}`;
+  // NPS from a handful of reviews swings wildly, so show the sample size and hide the score below 10.
+  const NPS_MIN_REVIEWS = 10;
+  const npsMetaEl = document.getElementById('feedback-nps-meta');
+  const npsReliable = npsScore !== null && ratedCount >= NPS_MIN_REVIEWS;
+  if (npsEl) {
+    npsEl.textContent = npsReliable ? `${npsScore >= 0 ? '+' : ''}${npsScore}` : (ratedCount === 0 ? DASH : 'Not enough reviews yet');
+    npsEl.style.fontSize = npsReliable || ratedCount === 0 ? '' : '15px';
+  }
+  if (npsMetaEl) {
+    npsMetaEl.textContent = ratedCount === 0
+      ? 'Promoters vs Detractors'
+      : `from ${ratedCount} review${ratedCount === 1 ? '' : 's'}${npsReliable ? '' : ` (shown from ${NPS_MIN_REVIEWS})`}`;
+  }
   if (posRateEl) posRateEl.textContent = positiveRate === null ? DASH : `${positiveRate}%`;
 
   // Draw star rating
@@ -3102,6 +3130,60 @@ function updateCounselorAppKpis() {
   set('kpi-counselor-apps-pending', counselors.filter(c => c.status === 'UNDER_REVIEW').length);
   set('kpi-counselor-apps-verified', counselors.filter(c => c.status === 'ACTIVE' || c.status === 'SUSPENDED').length);
   set('kpi-counselor-apps-active', counselors.filter(c => c.status === 'ACTIVE').length);
+  renderUnderReviewCounselors();
+}
+
+// Details an admin needs to vet a counselor profile before approving it.
+function counselorVettingDetails(c) {
+  const u = c.user || {};
+  return [
+    ['Name', `${u.firstName || ''} ${u.lastName || ''}`.trim()],
+    ['Email', u.email],
+    ['Phone', c.phone],
+    ['Credentials', c.credentials],
+    ['Specializations', Array.isArray(c.specializations) ? c.specializations.join(', ') : ''],
+    ['Time zone', u.timezone],
+    ['Bio', c.bio],
+    ['Profile created', c.createdAt ? formatDateString(c.createdAt) : '']
+  ];
+}
+
+// Counselors who finished their profile and wait for approval (UNDER_REVIEW).
+function renderUnderReviewCounselors() {
+  const card = document.getElementById('under-review-card');
+  const body = document.getElementById('under-review-body');
+  if (!card || !body) return;
+  const pending = (Array.isArray(state.counselors) ? state.counselors : []).filter(c => c.status === 'UNDER_REVIEW');
+  card.classList.toggle('hidden', pending.length === 0);
+  body.innerHTML = pending.map(c => {
+    const u = c.user || {};
+    const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Counselor';
+    const initials = `${u.firstName?.[0] || ''}${u.lastName?.[0] || ''}`.toUpperCase() || 'C';
+    const specs = Array.isArray(c.specializations) ? c.specializations.join(', ') : '';
+    return `
+      <tr>
+        <td>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            ${avatarHtml(c.avatarUrl, initials)}
+            <div>
+              <strong style="color: white; font-size: 13px;">${escapeHtml(name)}</strong>
+              <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(u.email || '')}</div>
+            </div>
+          </div>
+        </td>
+        <td>
+          <span class="badge-credentials" style="font-size: 11px; padding: 3px 8px;">${escapeHtml(c.credentials || 'Not provided')}</span>
+          <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 4px;">${escapeHtml(specs)}</div>
+        </td>
+        <td><span style="font-size: 12px; color: #cbd5e1; display: block; max-width: 320px; white-space: normal; line-height: 1.4;">${escapeHtml((c.bio || 'No bio provided').slice(0, 160))}${(c.bio || '').length > 160 ? '…' : ''}</span></td>
+        <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${formatDateString(c.createdAt)}</span></td>
+        <td class="text-right">
+          <button class="btn-view-details" data-id="${escapeHtml(c.id)}" onclick="toggleCounselorStatus(this.dataset.id, 'ACTIVE')" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #34d399;" aria-label="Review details and approve ${escapeHtml(name)}">
+            <i class="bx bx-check-shield"></i> Review &amp; Approve
+          </button>
+        </td>
+      </tr>`;
+  }).join('');
 }
 
 async function fetchCounselorContacts() {
@@ -4624,7 +4706,7 @@ function renderModerationAuditLog() {
 
 // Clear Session Audit Log
 window.clearLocalAuditLog = async function() {
-  if (await confirmDialog({ title: 'Clear audit history?', message: 'Clear local moderation audit history for this session?', confirmText: 'Clear', danger: true, icon: 'bx-eraser' })) {
+  if (await confirmDialog({ title: 'Clear this log?', message: 'This deletes the moderation history stored in this browser. It cannot be undone and is not kept anywhere else. Escalations are still recorded on the server.', confirmText: 'Clear log', danger: true, icon: 'bx-eraser' })) {
     state.moderationAuditLog = [];
     localStorage.removeItem('wellmindly_moderation_audit_log');
     renderModerationAuditLog();
@@ -4757,6 +4839,7 @@ window.toggleCounselorStatus = async function(id, newStatus) {
     title: newStatus === 'ACTIVE' ? `${counselor?.status === 'UNDER_REVIEW' ? 'Approve' : 'Activate'} counselor?` : 'Suspend counselor?',
     message: question,
     confirmText: newStatus === 'ACTIVE' ? (counselor?.status === 'UNDER_REVIEW' ? 'Approve' : 'Activate') : 'Suspend',
+    details: counselor && newStatus === 'ACTIVE' ? counselorVettingDetails(counselor) : null,
     danger: newStatus !== 'ACTIVE',
     icon: newStatus === 'ACTIVE' ? 'bx-check-shield' : 'bx-block'
   }))) return;
