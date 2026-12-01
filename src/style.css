@@ -1686,7 +1686,35 @@ body {
 /* Table layout */
 .table-container {
   padding: 0;
-  overflow: hidden;
+  /* Wide tables scroll inside their card instead of being clipped; the
+     actions column stays pinned so every button stays reachable. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+/* Pin the last (actions) column of any table that right-aligns it. */
+.data-table th.text-right:last-child,
+.data-table td.text-right:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: hsl(222, 40%, 8%);
+  box-shadow: -10px 0 12px -8px rgba(0, 0, 0, 0.55);
+}
+.data-table th.text-right:last-child { z-index: 2; }
+.data-table tbody tr:hover td.text-right:last-child { background: hsl(222, 32%, 11%); }
+
+/* Grid children must be allowed to shrink, or a wide table pushes the page sideways. */
+.section-card,
+.moderation-layout > *,
+.tab-pane .glass-card { min-width: 0; }
+
+/* Narrow-desktop layouts: give the flagged queue and the access-control tables the full width. */
+@media (max-width: 1600px) {
+  .moderation-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  .access-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
 .data-table {
@@ -2925,4 +2953,55 @@ body {
 .btn-primary.btn-danger {
   background: linear-gradient(135deg, #dc2626, #b91c1c);
   border-color: rgba(239, 68, 68, 0.4);
+}
+
+/* ── Phones: compact consent bar, login card clear of it ───────────── */
+@media (max-width: 600px) {
+  .wm-consent-banner {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    max-width: none !important;
+    border-radius: 14px 14px 0 0 !important;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important;
+    gap: 8px !important;
+  }
+  .wm-consent-icon,
+  .wm-consent-title { display: none !important; }
+  .wm-consent-text {
+    margin: 0 !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .wm-consent-actions {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px !important;
+  }
+  .wm-consent-actions button {
+    padding: 8px 4px !important;
+    font-size: 11.5px !important;
+    min-height: 36px;
+  }
+}
+
+/* Short screens (small phones, landscape): top-align the sign-in card so
+   Sign In sits above the consent bar, and let the page scroll. */
+@media (max-height: 699px) {
+  .auth-wrapper {
+    height: auto;
+    min-height: 100vh;
+    align-items: flex-start;
+    padding: 16px 0 180px;
+    overflow-y: auto;
+  }
+  .auth-wrapper .glass-auth-card { padding: 20px 20px; }
+  .auth-wrapper .logo-circle,
+  .auth-wrapper .auth-header p,
+  .auth-wrapper .auth-badge-role { display: none; }
+  .auth-wrapper .auth-header { margin-bottom: 12px; }
 }

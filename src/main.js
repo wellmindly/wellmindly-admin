@@ -133,6 +133,12 @@ const filterState = {
   masterCalendar: { status: '' }
 };
 
+// Remove every toast on screen (e.g. a failed-login toast must not outlive a successful login).
+function clearToasts() {
+  const container = document.getElementById('admin-toast-container');
+  if (container) container.replaceChildren();
+}
+
 // Global Toast Notification Dispatcher
 function showToast(message, type = 'info', duration = 3500) {
   const container = document.getElementById('admin-toast-container');
@@ -191,6 +197,7 @@ function showAppDialog({
   cancelText = 'Cancel',
   danger = false,
   icon,
+  details = null, // [[label, value], ...] shown as a read-only list under the message
   input = null // { label, placeholder, required, multiline, maxLength }
 } = {}) {
   return new Promise((resolve) => {
@@ -206,6 +213,7 @@ function showAppDialog({
           <div class="app-dialog-icon ${danger ? 'danger' : ''}"><i class="bx"></i></div>
           <h3 class="app-dialog-title"></h3>
           <p class="app-dialog-message"></p>
+          <dl class="app-dialog-details hidden" style="text-align: left; margin: 0 0 16px; padding: 12px 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; font-size: 12.5px; max-height: 40vh; overflow-y: auto;"></dl>
           <div class="app-dialog-input hidden">
             <label class="app-dialog-label"></label>
             <textarea rows="3"></textarea>
@@ -221,6 +229,20 @@ function showAppDialog({
     wrapper.querySelector('.app-dialog-icon i').classList.add(icon || (danger ? 'bx-error' : 'bx-help-circle'));
     wrapper.querySelector('.app-dialog-title').textContent = title;
     wrapper.querySelector('.app-dialog-message').textContent = message;
+    if (details && details.length) {
+      const dl = wrapper.querySelector('.app-dialog-details');
+      dl.classList.remove('hidden');
+      details.forEach(([label, value]) => {
+        const dt = document.createElement('dt');
+        dt.style.cssText = 'font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #94a3b8; margin-top: 8px;';
+        dt.textContent = label;
+        const dd = document.createElement('dd');
+        dd.style.cssText = 'margin: 2px 0 0; color: #e2e8f0; white-space: pre-wrap; word-break: break-word;';
+        dd.textContent = value || 'Not provided';
+        dl.append(dt, dd);
+      });
+      dl.firstElementChild.style.marginTop = '0';
+    }
     const cancelBtn = wrapper.querySelector('.app-dialog-cancel');
     const confirmBtn = wrapper.querySelector('.app-dialog-confirm');
     cancelBtn.textContent = cancelText;
@@ -763,6 +785,7 @@ async function handleLogin(e) {
   const password = passwordInput.value;
 
   loginError.classList.add('hidden');
+  clearToasts();
   if (submitBtn) {
     submitBtn.disabled = true;
     submitBtn.innerHTML = `<span>Connecting to Command Center...</span><i class="bx bx-loader-alt bx-spin"></i>`;
@@ -2305,7 +2328,19 @@ function renderFeedbackList() {
 
   if (totalCountEl) totalCountEl.textContent = totalAll;
   if (avgRatingEl) avgRatingEl.textContent = avgRating === null ? DASH : `${avgRating} / 5.0`;
-  if (npsEl) npsEl.textContent = npsScore === null ? DASH : `${npsScore >= 0 ? '+' : ''}${npsScore}`;
+  // NPS from a handful of reviews swings wildly, so show the sample size and hide the score below 10.
+  const NPS_MIN_REVIEWS = 10;
+  const npsMetaEl = document.getElementById('feedback-nps-meta');
+  const npsReliable = npsScore !== null && ratedCount >= NPS_MIN_REVIEWS;
+  if (npsEl) {
+    npsEl.textContent = npsReliable ? `${npsScore >= 0 ? '+' : ''}${npsScore}` : (ratedCount === 0 ? DASH : 'Not enough reviews yet');
+    npsEl.style.fontSize = npsReliable || ratedCount === 0 ? '' : '15px';
+  }
+  if (npsMetaEl) {
+    npsMetaEl.textContent = ratedCount === 0
+      ? 'Promoters vs Detractors'
+      : `from ${ratedCount} review${ratedCount === 1 ? '' : 's'}${npsReliable ? '' : ` (shown from ${NPS_MIN_REVIEWS})`}`;
+  }
   if (posRateEl) posRateEl.textContent = positiveRate === null ? DASH : `${positiveRate}%`;
 
   // Draw star rating
@@ -3097,7 +3132,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
           <a href="mailto:${escapeHtml(item.email)}?subject=WellMindly%20Campus%20Partnership%20Discussion" class="btn-view-details" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" title="Send Direct Outreach Email">
             <i class="bx bx-envelope"></i> Email
           </a>
-          <button class="btn-view-details" onclick="deleteInquiry('university', '${item.id}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete Request">
+          <button class="btn-view-details" onclick="deleteInquiry('university', '${item.id}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete Request" aria-label="Delete partnership request">
             <i class="bx bx-trash"></i>
           </button>
         </div>
@@ -3122,6 +3157,60 @@ function updateCounselorAppKpis() {
   set('kpi-counselor-apps-pending', counselors.filter(c => c.status === 'UNDER_REVIEW').length);
   set('kpi-counselor-apps-verified', counselors.filter(c => c.status === 'ACTIVE' || c.status === 'SUSPENDED').length);
   set('kpi-counselor-apps-active', counselors.filter(c => c.status === 'ACTIVE').length);
+  renderUnderReviewCounselors();
+}
+
+// Details an admin needs to vet a counselor profile before approving it.
+function counselorVettingDetails(c) {
+  const u = c.user || {};
+  return [
+    ['Name', `${u.firstName || ''} ${u.lastName || ''}`.trim()],
+    ['Email', u.email],
+    ['Phone', c.phone],
+    ['Credentials', c.credentials],
+    ['Specializations', Array.isArray(c.specializations) ? c.specializations.join(', ') : ''],
+    ['Time zone', u.timezone],
+    ['Bio', c.bio],
+    ['Profile created', c.createdAt ? formatDateString(c.createdAt) : '']
+  ];
+}
+
+// Counselors who finished their profile and wait for approval (UNDER_REVIEW).
+function renderUnderReviewCounselors() {
+  const card = document.getElementById('under-review-card');
+  const body = document.getElementById('under-review-body');
+  if (!card || !body) return;
+  const pending = (Array.isArray(state.counselors) ? state.counselors : []).filter(c => c.status === 'UNDER_REVIEW');
+  card.classList.toggle('hidden', pending.length === 0);
+  body.innerHTML = pending.map(c => {
+    const u = c.user || {};
+    const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Counselor';
+    const initials = `${u.firstName?.[0] || ''}${u.lastName?.[0] || ''}`.toUpperCase() || 'C';
+    const specs = Array.isArray(c.specializations) ? c.specializations.join(', ') : '';
+    return `
+      <tr>
+        <td>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            ${avatarHtml(c.avatarUrl, initials)}
+            <div>
+              <strong style="color: white; font-size: 13px;">${escapeHtml(name)}</strong>
+              <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(u.email || '')}</div>
+            </div>
+          </div>
+        </td>
+        <td>
+          <span class="badge-credentials" style="font-size: 11px; padding: 3px 8px;">${escapeHtml(c.credentials || 'Not provided')}</span>
+          <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 4px;">${escapeHtml(specs)}</div>
+        </td>
+        <td><span style="font-size: 12px; color: #cbd5e1; display: block; max-width: 320px; white-space: normal; line-height: 1.4;">${escapeHtml((c.bio || 'No bio provided').slice(0, 160))}${(c.bio || '').length > 160 ? '…' : ''}</span></td>
+        <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${formatDateString(c.createdAt)}</span></td>
+        <td class="text-right">
+          <button class="btn-view-details" data-id="${escapeHtml(c.id)}" onclick="toggleCounselorStatus(this.dataset.id, 'ACTIVE')" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #34d399;" aria-label="Review details and approve ${escapeHtml(name)}">
+            <i class="bx bx-check-shield"></i> Review &amp; Approve
+          </button>
+        </td>
+      </tr>`;
+  }).join('');
 }
 
 // Counselor Apps tab: applications plus the directory (its KPI strip counts
@@ -3264,10 +3353,10 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
             <i class="bx bx-send"></i> ${hasInvite ? 'Resend Invite' : 'Invite'}
           </button>
           ${isInvitation ? `
-          <button class="btn-view-details" onclick="revokeCounselorInvitation('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Revoke invitation">
+          <button class="btn-view-details" onclick="revokeCounselorInvitation('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Revoke invitation" aria-label="Revoke counselor invitation">
             <i class="bx bx-user-x"></i>
           </button>` : `
-          <button class="btn-view-details" onclick="deleteInquiry('counselor', '${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete application">
+          <button class="btn-view-details" onclick="deleteInquiry('counselor', '${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete application" aria-label="Delete counselor application">
             <i class="bx bx-trash"></i>
           </button>`}
         </div>
@@ -3591,13 +3680,13 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
             <button class="btn-view-details" onclick="openInquiryDetails('general', '${item.id}')" title="Inspect Full Inquiry">
               <i class="bx bx-show"></i> View
             </button>
-            <button class="btn-view-details" onclick="toggleGeneralInquiryStatus('${item.id}')" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34d399;" title="Toggle Resolved State">
+            <button class="btn-view-details" onclick="toggleGeneralInquiryStatus('${item.id}')" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34d399;" title="Toggle Resolved State" aria-label="Mark inquiry resolved or pending">
               <i class="bx bx-check"></i>
             </button>
-            <a href="mailto:${escapeHtml(item.email)}?subject=Re:%20${encodeURIComponent(item.subject || 'WellMindly Support Inquiry')}" class="btn-view-details" style="background: rgba(99, 102, 241, 0.15); border-color: rgba(99, 102, 241, 0.3); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center;" title="Direct Email Reply">
+            <a href="mailto:${escapeHtml(item.email)}?subject=Re:%20${encodeURIComponent(item.subject || 'WellMindly Support Inquiry')}" class="btn-view-details" style="background: rgba(99, 102, 241, 0.15); border-color: rgba(99, 102, 241, 0.3); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center;" title="Direct Email Reply" aria-label="Reply by email">
               <i class="bx bx-reply"></i>
             </a>
-            <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444;" title="Delete Inquiry">
+            <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444;" title="Delete Inquiry" aria-label="Delete inquiry">
               <i class="bx bx-trash"></i>
             </button>
           </div>
@@ -4315,7 +4404,7 @@ function renderAdminRoomsList(rooms) {
           ${escapeHtml(room.description || 'No description provided')}
         </div>
       </div>
-      <button onclick="deleteTalkRoom('${room.id}')" title="Delete Support Room" class="btn-secondary" style="padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1); color: #f87171; cursor: pointer; display: flex; align-items: center;">
+      <button onclick="deleteTalkRoom('${room.id}')" title="Delete Support Room" aria-label="${escapeHtml('Delete room ' + room.name)}" class="btn-secondary" style="padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1); color: #f87171; cursor: pointer; display: flex; align-items: center;">
         <i class="bx bx-trash"></i>
       </button>
     </div>
@@ -4657,7 +4746,7 @@ function renderModerationAuditLog() {
 
 // Clear Session Audit Log
 window.clearLocalAuditLog = async function() {
-  if (await confirmDialog({ title: 'Clear audit history?', message: 'Clear local moderation audit history for this session?', confirmText: 'Clear', danger: true, icon: 'bx-eraser' })) {
+  if (await confirmDialog({ title: 'Clear this log?', message: 'This deletes the moderation history stored in this browser. It cannot be undone and is not kept anywhere else. Escalations are still recorded on the server.', confirmText: 'Clear log', danger: true, icon: 'bx-eraser' })) {
     state.moderationAuditLog = [];
     localStorage.removeItem('wellmindly_moderation_audit_log');
     renderModerationAuditLog();
@@ -4790,6 +4879,7 @@ window.toggleCounselorStatus = async function(id, newStatus) {
     title: newStatus === 'ACTIVE' ? `${counselor?.status === 'UNDER_REVIEW' ? 'Approve' : 'Activate'} counselor?` : 'Suspend counselor?',
     message: question,
     confirmText: newStatus === 'ACTIVE' ? (counselor?.status === 'UNDER_REVIEW' ? 'Approve' : 'Activate') : 'Suspend',
+    details: counselor && newStatus === 'ACTIVE' ? counselorVettingDetails(counselor) : null,
     danger: newStatus !== 'ACTIVE',
     icon: newStatus === 'ACTIVE' ? 'bx-check-shield' : 'bx-block'
   }))) return;
@@ -5476,7 +5566,7 @@ function renderMasterCalendar() {
           <div style="display: flex; gap: 6px; justify-content: flex-end;">
             <button class="btn-view-details" onclick="openAppointmentModal('${s.id}')">Inspect</button>
             <button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8;">Move</button>
-            <button class="btn-view-details" onclick="deleteSessionAdmin('${s.id}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
+            <button class="btn-view-details" onclick="deleteSessionAdmin('${s.id}')" title="Remove session" aria-label="Remove session" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
           </div>
         </td>
       `;
@@ -5788,7 +5878,7 @@ function renderAllowedDomainsTable() {
           <span style="color: #94a3b8; font-size: 12px;">${formattedDate}</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small btn-delete-domain" data-id="${item.id}" data-domain="${escapeHtml(item.domain)}" title="Delete domain" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
+          <button class="btn-secondary small btn-delete-domain" data-id="${item.id}" data-domain="${escapeHtml(item.domain)}" title="Delete domain" aria-label="Remove allowed domain" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
@@ -5852,7 +5942,7 @@ function renderBypassEmailsTable() {
           <span style="color: #94a3b8; font-size: 12px;">${formattedDate}</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small btn-delete-bypass" data-id="${item.id}" data-email="${escapeHtml(item.email)}" title="Delete bypass account" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
+          <button class="btn-secondary small btn-delete-bypass" data-id="${item.id}" data-email="${escapeHtml(item.email)}" title="Delete bypass account" aria-label="Remove bypass email" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
