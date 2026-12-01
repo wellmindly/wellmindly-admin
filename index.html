@@ -521,6 +521,7 @@
                   <h3>Total Reviews</h3>
                   <p class="kpi-value" id="feedback-total-count">0</p>
                   <p class="kpi-meta text-secondary">Verified student responses</p>
+                  <p class="kpi-meta text-secondary" id="feedback-helpful-summary">No thumbs ratings yet</p>
                 </div>
               </div>
               <div class="kpi-card glow-card border-warning">
@@ -620,6 +621,14 @@
                     <option value="3">3 Stars (😐 Neutral)</option>
                     <option value="2">2 Stars (🙁 Dissatisfied)</option>
                     <option value="1">1 Star (😡 Very Dissatisfied)</option>
+                  </select>
+                </div>
+
+                <div class="select-wrapper">
+                  <select id="filter-feedback-helpful" class="form-select" style="padding: 8px 12px; font-size: 12px;">
+                    <option value="">All (Helpful / Not helpful)</option>
+                    <option value="helpful">Helpful 👍</option>
+                    <option value="not_helpful">Not helpful 👎</option>
                   </select>
                 </div>
 
