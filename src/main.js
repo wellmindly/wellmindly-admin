@@ -1625,7 +1625,7 @@ async function fetchAllRows(path, extra, rowsOf) {
 }
 
 // Resolves to { items, total, mode: 'server' | 'client', all } or null when the request failed.
-async function fetchListing({ key, path, extra = '', rowsOf, totalOf, q = '', clientOnly = false, passes, matches, page, pageSize }) {
+async function fetchListing({ key, path, extra = '', rowsOf, totalOf, q = '', clientOnly = false, sortFn, passes, matches, page, pageSize }) {
   q = q.trim();
   const useClient = clientOnly || (q && serverSearchSupport[key] === false);
   if (!useClient) {
@@ -1644,6 +1644,7 @@ async function fetchListing({ key, path, extra = '', rowsOf, totalOf, q = '', cl
   const all = await fetchAllRows(path, extra, rowsOf);
   if (!all) return null;
   const filtered = all.filter(r => passes(r, q));
+  if (sortFn) filtered.sort(sortFn);
   return { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, mode: 'client', all };
 }
 
@@ -5404,7 +5405,10 @@ async function loadCalendarList() {
       return headerTotal != null && headerTotal !== '' && Number.isFinite(n) ? n : null;
     },
     q: searchState.masterCalendar,
-    clientOnly: Boolean(status), // status is not an API filter
+    // status is not an API filter, and the API only sorts oldest first: "Past" is loaded whole and
+    // sorted newest first here so page 1 shows the most recent sessions.
+    clientOnly: Boolean(status) || filterState.masterCalendar.scope === 'past',
+    sortFn: filterState.masterCalendar.scope === 'past' ? (a, b) => new Date(b.startTime) - new Date(a.startTime) : null,
     matches: (sess, qq) => wordsMatch(qq, calendarSessionNames(sess)),
     passes: (sess, qq) => (!qq || wordsMatch(qq, [...calendarSessionNames(sess), sess.student?.email])) && (!status || sess.status === status),
     page,
