@@ -1607,6 +1607,7 @@ function destroyAllCharts() {
 // list is loaded in one request (limit=2000, the API cap), filtered here and
 // paged locally. That keeps search correct before and after the API supports it.
 const serverSearchSupport = {};
+const serverOrderSupport = {};
 const bulkCache = new Map();
 
 function wordsMatch(query, fields) {
@@ -1625,21 +1626,28 @@ async function fetchAllRows(path, extra, rowsOf) {
 }
 
 // Resolves to { items, total, mode: 'server' | 'client', all } or null when the request failed.
-async function fetchListing({ key, path, extra = '', rowsOf, totalOf, q = '', clientOnly = false, sortFn, passes, matches, page, pageSize }) {
+// `serverExtra` (e.g. `&order=desc`) is sent only on the paged server request; `orderOk(rows)` says
+// whether the server honoured it. When it did not, the list falls back to the bulk client path.
+async function fetchListing({ key, path, extra = '', serverExtra = '', orderOk, rowsOf, totalOf, q = '', clientOnly = false, sortFn, passes, matches, page, pageSize }) {
   q = q.trim();
-  const useClient = clientOnly || (q && serverSearchSupport[key] === false);
+  const orderKey = orderOk ? `${key}:order` : null;
+  const useClient = clientOnly || (q && serverSearchSupport[key] === false) || (orderKey && serverOrderSupport[orderKey] === false);
   if (!useClient) {
     const sink = {};
-    const res = await apiFetch(`${path}?page=${page}&limit=${pageSize}${q ? `&search=${encodeURIComponent(q)}` : ''}${extra}`, { headerSink: sink });
+    const res = await apiFetch(`${path}?page=${page}&limit=${pageSize}${q ? `&search=${encodeURIComponent(q)}` : ''}${extra}${serverExtra}`, { headerSink: sink });
     if (!res) return null;
     const rows = rowsOf(res);
     const total = totalOf(res, sink.total);
-    if (!q) return { items: rows, total, mode: 'server' };
-    if (rows.every(r => matches(r, q))) {
+    if (orderKey && !orderOk(rows)) {
+      serverOrderSupport[orderKey] = false; // the server ignored `order`
+    } else if (!q) {
+      return { items: rows, total, mode: 'server' };
+    } else if (rows.every(r => matches(r, q))) {
       serverSearchSupport[key] = true;
       return { items: rows, total, mode: 'server' };
+    } else {
+      serverSearchSupport[key] = false; // the server ignored `search`
     }
-    serverSearchSupport[key] = false; // the server ignored `search`
   }
   const all = await fetchAllRows(path, extra, rowsOf);
   if (!all) return null;
@@ -5384,15 +5392,23 @@ function startOfToday() {
 function calendarScopeParams() {
   const scope = filterState.masterCalendar.scope;
   if (scope === 'upcoming') return `&startDate=${encodeURIComponent(startOfToday())}`;
-  if (scope === 'past') return `&endDate=${encodeURIComponent(startOfToday())}`;
+  if (scope === 'past') return `&endDate=${encodeURIComponent(new Date().toISOString())}`;
   return '';
 }
 
 const calendarSessionNames = s => [s.student?.firstName, s.student?.lastName, s.counselor?.user?.firstName, s.counselor?.user?.lastName];
 
+// A page is newest first when its first row is not older than its last one. One row (or a tie)
+// cannot show a wrong order, so it passes.
+function calendarRowsNewestFirst(rows) {
+  if (rows.length < 2) return true;
+  return new Date(rows[0].startTime) >= new Date(rows[rows.length - 1].startTime);
+}
+
 let calendarRequestId = 0;
 async function loadCalendarList() {
   const requestId = ++calendarRequestId;
+  const isPast = filterState.masterCalendar.scope === 'past';
   const { page, pageSize } = pagState.masterCalendar;
   const status = filterState.masterCalendar.status;
   const result = await fetchListing({
@@ -5405,10 +5421,13 @@ async function loadCalendarList() {
       return headerTotal != null && headerTotal !== '' && Number.isFinite(n) ? n : null;
     },
     q: searchState.masterCalendar,
-    // status is not an API filter, and the API only sorts oldest first: "Past" is loaded whole and
-    // sorted newest first here so page 1 shows the most recent sessions.
-    clientOnly: Boolean(status) || filterState.masterCalendar.scope === 'past',
-    sortFn: filterState.masterCalendar.scope === 'past' ? (a, b) => new Date(b.startTime) - new Date(a.startTime) : null,
+    // "Past" asks the server for newest first (order=desc) and pages it. If the server ignores
+    // `order` (first row older than the last), or a status filter (browser-only) is set, "Past" is
+    // loaded whole and sorted newest first here so page 1 shows the most recent sessions.
+    clientOnly: Boolean(status),
+    serverExtra: isPast ? '&order=desc' : '',
+    orderOk: isPast ? calendarRowsNewestFirst : null,
+    sortFn: isPast ? (a, b) => new Date(b.startTime) - new Date(a.startTime) : null,
     matches: (sess, qq) => wordsMatch(qq, calendarSessionNames(sess)),
     passes: (sess, qq) => (!qq || wordsMatch(qq, [...calendarSessionNames(sess), sess.student?.email])) && (!status || sess.status === status),
     page,
