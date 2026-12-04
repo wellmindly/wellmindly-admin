@@ -197,7 +197,9 @@ function showToast(message, type = 'info', duration = 3500) {
 // before each form's own submit handler, shows an inline message under each
 // invalid field, and stops the submit until the fields are fixed.
 function fieldLabelText(field) {
-  const label = field.closest('.form-group, label, div')?.querySelector('label');
+  const label = (field.id && document.querySelector(`label[for="${CSS.escape(field.id)}"]`))
+    || field.closest('label')
+    || field.closest('.form-group')?.querySelector('label');
   return (label?.textContent || field.getAttribute('aria-label') || field.placeholder || 'this field').trim().replace(/\s*\*$/, '');
 }
 
@@ -216,6 +218,18 @@ function clearFieldError(field) {
   if (err) err.remove();
 }
 
+// A closed modal or a reset form should not come back showing old errors.
+document.addEventListener('reset', (e) => {
+  if (e.target instanceof HTMLFormElement) Array.from(e.target.elements).forEach(el => el.willValidate && clearFieldError(el));
+}, true);
+new MutationObserver(muts => muts.forEach(m => {
+  const el = m.target;
+  if (m.attributeName === 'class' && el.classList?.contains('hidden')) {
+    el.querySelectorAll('.field-error').forEach(e => e.remove());
+    el.querySelectorAll('[aria-invalid="true"]').forEach(f => f.removeAttribute('aria-invalid'));
+  }
+})).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
+
 function showFieldError(field, message) {
   clearFieldError(field);
   field.setAttribute('aria-invalid', 'true');
@@ -227,7 +241,10 @@ function showFieldError(field, message) {
     field.setAttribute('aria-describedby', err.id);
   }
   err.textContent = message;
-  field.insertAdjacentElement('afterend', err);
+  // Inputs wrapped with an inline control (e.g. password + show toggle) get the
+  // message after the wrapper, not inside the flex row.
+  const anchor = field.closest('.input-with-action') || field;
+  anchor.insertAdjacentElement('afterend', err);
 }
 
 document.addEventListener('submit', (e) => {
