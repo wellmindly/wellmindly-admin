@@ -191,6 +191,80 @@ function showToast(message, type = 'info', duration = 3500) {
   toast.addEventListener('mouseenter', () => clearTimeout(autoDismissTimer));
 }
 
+// ── IN-APP FORM VALIDATION ──────────────────────────────
+// Every <form> in index.html is `novalidate`, so the browser never shows its own
+// native "Please fill out this field" bubble. This capture-phase listener runs
+// before each form's own submit handler, shows an inline message under each
+// invalid field, and stops the submit until the fields are fixed.
+function fieldLabelText(field) {
+  const label = (field.id && document.querySelector(`label[for="${CSS.escape(field.id)}"]`))
+    || field.closest('label')
+    || field.closest('.form-group')?.querySelector('label');
+  return (label?.textContent || field.getAttribute('aria-label') || field.placeholder || 'this field').trim().replace(/\s*\*$/, '');
+}
+
+function fieldErrorText(field) {
+  const v = field.validity;
+  if (v.valueMissing) return `${fieldLabelText(field)} is required.`;
+  if (v.typeMismatch && field.type === 'email') return 'Enter a valid email address, like name@example.com.';
+  if (v.tooShort) return `Use at least ${field.minLength} characters.`;
+  if (v.patternMismatch) return field.title || 'Check the format of this field.';
+  return 'Check this field.';
+}
+
+function clearFieldError(field) {
+  field.removeAttribute('aria-invalid');
+  const err = field.id ? document.getElementById(`${field.id}-error`) : null;
+  if (err) err.remove();
+}
+
+// A closed modal or a reset form should not come back showing old errors.
+document.addEventListener('reset', (e) => {
+  if (e.target instanceof HTMLFormElement) Array.from(e.target.elements).forEach(el => el.willValidate && clearFieldError(el));
+}, true);
+new MutationObserver(muts => muts.forEach(m => {
+  const el = m.target;
+  if (m.attributeName === 'class' && el.classList?.contains('hidden')) {
+    el.querySelectorAll('.field-error').forEach(e => e.remove());
+    el.querySelectorAll('[aria-invalid="true"]').forEach(f => f.removeAttribute('aria-invalid'));
+  }
+})).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class'] });
+
+function showFieldError(field, message) {
+  clearFieldError(field);
+  field.setAttribute('aria-invalid', 'true');
+  const err = document.createElement('span');
+  err.className = 'field-error';
+  err.setAttribute('role', 'alert');
+  if (field.id) {
+    err.id = `${field.id}-error`;
+    field.setAttribute('aria-describedby', err.id);
+  }
+  err.textContent = message;
+  // Inputs wrapped with an inline control (e.g. password + show toggle) get the
+  // message after the wrapper, not inside the flex row.
+  const anchor = field.closest('.input-with-action') || field;
+  anchor.insertAdjacentElement('afterend', err);
+}
+
+document.addEventListener('submit', (e) => {
+  const form = e.target;
+  if (!(form instanceof HTMLFormElement) || !form.noValidate) return;
+  const fields = Array.from(form.elements).filter(el => el.willValidate);
+  fields.forEach(clearFieldError);
+  const invalid = fields.filter(el => !el.checkValidity());
+  if (invalid.length === 0) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  invalid.forEach(el => showFieldError(el, fieldErrorText(el)));
+  invalid[0].focus();
+}, true);
+
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el && el.getAttribute && el.getAttribute('aria-invalid') === 'true' && el.checkValidity()) clearFieldError(el);
+});
+
 // ── IN-APP CONFIRM / PROMPT DIALOG ──────────────────────
 // Replaces the browser's native confirm()/prompt(). Resolves to true/false
 // (confirm) or to the entered text / null (when `input` is given).
@@ -3506,16 +3580,16 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
           <button class="btn-view-details" onclick="openInquiryDetails('counselor', '${escapeHtml(item.id)}')" title="View details">
             <i class="bx bx-show"></i> Details
           </button>
+          ${item.conflictRole ? `
+          <button class="btn-view-details" disabled aria-disabled="true" style="opacity: 0.45; cursor: not-allowed;" title="This email is already a ${escapeHtml(String(item.conflictRole).toLowerCase())} login, so it cannot also be a counselor login. Remove this row and invite them with a different email.">
+            <i class="bx bx-send"></i> Invite
+          </button>` : `
           <button class="btn-view-details" onclick="approveCounselorApplication('${escapeHtml(item.id)}')" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #34d399;" title="${hasInvite ? 'Send a fresh setup link' : 'Approve & send invitation setup email'}">
             <i class="bx bx-send"></i> ${hasInvite ? 'Resend Invite' : 'Invite'}
-          </button>
-          ${isInvitation ? `
-          <button class="btn-view-details" onclick="revokeCounselorInvitation('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Revoke invitation" aria-label="Revoke counselor invitation">
-            <i class="bx bx-user-x"></i>
-          </button>` : `
-          <button class="btn-view-details" onclick="deleteInquiry('counselor', '${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete application" aria-label="Delete counselor application">
-            <i class="bx bx-trash"></i>
           </button>`}
+          <button class="btn-view-details" onclick="removeCounselorApplicant('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="${isInvitation ? 'Revoke invitation and remove' : 'Remove from Counselor Applications'}" aria-label="${isInvitation ? 'Revoke and remove counselor invitation' : 'Remove counselor application'}">
+            <i class="bx ${isInvitation ? 'bx-user-x' : 'bx-trash'}"></i>
+          </button>
         </div>
       </td>
     `;
@@ -3977,6 +4051,11 @@ function openInquiryDetails(type, id) {
     ];
   } else if (type === 'counselor') {
     item = state.counselorContacts.find(c => c.id === id);
+    if (!item) {
+      showToast('This applicant is no longer in the list. Refreshing.', 'info');
+      fetchCounselorContacts();
+      return;
+    }
     title = 'Counselor Application Details';
     subtitle = `From ${item?.name || 'Applicant'}`;
     fields = [
@@ -4184,17 +4263,22 @@ function openInquiryDetails(type, id) {
     actionsBox.style.gap = '12px';
     actionsBox.style.marginTop = '16px';
     actionsBox.style.justifyContent = 'flex-end';
+    actionsBox.style.flexWrap = 'wrap';
     actionsBox.innerHTML = `
-      <button class="btn-secondary" onclick="requestCounselorDocs('${item.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+      ${item.conflictRole ? `
+      <p style="flex: 1 1 100%; margin: 0; font-size: 12px; color: #fca5a5;">
+        <i class="bx bx-error-circle"></i> ${escapeHtml(item.email)} is already a ${escapeHtml(String(item.conflictRole).toLowerCase())} login, so it cannot also be a counselor login. Remove this row and invite them with a different email (a work address is best).
+      </p>` : ''}
+      <button class="btn-secondary" onclick="removeCounselorApplicant('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.4); color: #ef4444; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+        <i class="bx ${item.source === 'invitation' ? 'bx-user-x' : 'bx-trash'}"></i> ${item.source === 'invitation' ? 'Revoke & Remove' : 'Remove'}
+      </button>
+      ${item.conflictRole ? '' : `
+      <button class="btn-secondary" onclick="requestCounselorDocs('${escapeHtml(item.id)}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
         <i class="bx bx-file-find"></i> Request Certificates & Docs
       </button>
-      ${item.source === 'invitation' ? `
-      <button class="btn-secondary" onclick="revokeCounselorInvitation('${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.4); color: #ef4444; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
-        <i class="bx bx-user-x"></i> Revoke Invite
-      </button>` : ''}
-      <button class="btn-primary" onclick="approveCounselorApplication('${item.id}')" style="background: #10b981; border: none; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+      <button class="btn-primary" onclick="approveCounselorApplication('${escapeHtml(item.id)}')" style="background: #10b981; border: none; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
         <i class="bx ${(item.source === 'invitation' || item.invitationId) ? 'bx-send' : 'bx-check-shield'}"></i> ${(item.source === 'invitation' || item.invitationId) ? 'Resend Invitation' : 'Approve & Onboard Counselor'}
-      </button>
+      </button>`}
     `;
     container.appendChild(actionsBox);
   }
@@ -4993,10 +5077,15 @@ async function fetchAdminCounselors() {
           <span style="font-size: 11px; color: hsl(var(--text-secondary));">sessions</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small" onclick="toggleCounselorStatus('${c.id}', '${c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}')" style="padding: 6px 10px; font-size: 11px;">
+          <div style="display: inline-flex; gap: 6px; align-items: center;">
+          <button class="btn-secondary small" onclick="toggleCounselorStatus('${escapeHtml(c.id)}', '${c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}')" style="padding: 6px 10px; font-size: 11px;">
             <i class="bx ${c.status === 'ACTIVE' ? 'bx-block' : 'bx-check-circle'}"></i>
             <span>${c.status === 'ACTIVE' ? 'Suspend' : (c.status === 'UNDER_REVIEW' ? 'Approve' : 'Activate')}</span>
           </button>
+          <button class="btn-secondary small" onclick="removeCounselorFromDirectory('${escapeHtml(c.id)}')" title="Remove from Counselor Directory" aria-label="Remove ${escapeHtml(c.user?.email || 'counselor')} from Counselor Directory" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.08);">
+            <i class="bx bx-trash"></i>
+          </button>
+          </div>
         </td>
       </tr>
     `;
@@ -5032,6 +5121,26 @@ window.toggleCounselorStatus = async function(id, newStatus) {
     console.error('Counselor status update failed:', err);
     showToast(err.message || 'Failed to update counselor status.', 'error');
   }
+};
+
+window.removeCounselorFromDirectory = async function(id) {
+  const counselor = (state.counselors || []).find(c => c.id === id);
+  const email = counselor?.user?.email || 'this counselor';
+  const ok = await confirmDialog({
+    title: 'Remove counselor?',
+    message: `Remove ${email} from the Counselor Directory? They can no longer sign in, their upcoming sessions are cancelled and those students are emailed. Past session history is kept without their name. You can invite this email again later.`,
+    confirmText: 'Remove',
+    danger: true,
+    icon: 'bx-trash'
+  });
+  if (!ok) return;
+  try {
+    const res = await apiRequest(`/v1/admin/counselors/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    showToast(res?.data?.message || 'Counselor removed.', 'success', 5000);
+  } catch (err) {
+    showToast(err.status === 404 ? 'Already removed. The list has been refreshed.' : (err.message || 'Could not remove this counselor.'), err.status === 404 ? 'info' : 'error', 6000);
+  }
+  fetchAdminCounselors();
 };
 
 // Toggle Invite Counselor Card Form
@@ -5125,6 +5234,12 @@ function showCustomAlert(title, message, setupUrl = null) {
 
   titleEl.textContent = title;
   msgEl.textContent = message;
+  const iconEl = document.getElementById('custom-alert-icon');
+  if (iconEl) {
+    const warn = /could not|failed|not be sent/i.test(message);
+    iconEl.className = `app-dialog-icon ${warn ? 'danger' : ''}`;
+    iconEl.innerHTML = `<i class="bx ${warn ? 'bx-error' : 'bx-check-circle'}"></i>`;
+  }
 
   if (setupUrl) {
     linkBox.classList.remove('hidden');
@@ -5138,6 +5253,7 @@ function showCustomAlert(title, message, setupUrl = null) {
   }
 
   modal.classList.remove('hidden');
+  document.getElementById('btn-custom-alert-ok')?.focus();
 }
 
 function closeCustomAlertModal() {
@@ -5187,6 +5303,7 @@ window.requestCounselorDocs = async function(id) {
     fetchCounselorContacts();
   } else {
     showToast(res?.error?.message || 'Failed to send document request email', 'error');
+    fetchCounselorContacts();
   }
 };
 
@@ -5231,6 +5348,7 @@ window.approveCounselorApplication = async function(id) {
     refreshCounselorLists();
   } else {
     showToast(res?.error?.message || 'Failed to approve counselor application', 'error', 6000);
+    fetchCounselorContacts();
   }
 };
 
@@ -5256,26 +5374,42 @@ window.resendCounselorInvite = async function(id) {
   }
 };
 
-window.revokeCounselorInvitation = async function(id) {
+// One action for every Applications row (application or direct invitation):
+// the backend removes all applications for that email and any unused invitation,
+// so the row cannot come back as an older duplicate.
+window.removeCounselorApplicant = async function(id) {
   const item = findCounselorPipelineItem(id);
+  const who = `${item?.name || 'this applicant'}${item?.email ? ` (${item.email})` : ''}`;
+  const isInvitation = item?.source === 'invitation' || Boolean(item?.invitationId);
   const ok = await confirmDialog({
-    title: 'Revoke invitation?',
-    message: `Revoke the invitation for ${item?.name || 'this counselor'}${item?.email ? ` (${item.email})` : ''}? Their setup link stops working immediately.`,
-    confirmText: 'Revoke',
+    title: isInvitation ? 'Revoke and remove?' : 'Remove applicant?',
+    message: isInvitation
+      ? `Remove ${who} from Counselor Applications? Their setup link stops working immediately.`
+      : `Remove ${who} from Counselor Applications? Every application they sent with this email is deleted.`,
+    confirmText: 'Remove',
     danger: true,
-    icon: 'bx-user-x'
+    icon: isInvitation ? 'bx-user-x' : 'bx-trash'
   });
   if (!ok) return;
 
-  const res = await apiAction(`/v1/admin/counselors/invitations/${id}`, 'DELETE');
-  if (res && res.success) {
-    closeInquiryModal();
-    showToast(res.data?.message || 'Invitation revoked.', 'success');
-    fetchCounselorContacts();
-  } else {
-    showToast(res?.error?.message || 'Failed to revoke invitation', 'error');
+  let res;
+  try {
+    res = await apiRequest(`/contacts/counselor/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  } catch (err) {
+    if (err.status === 404) {
+      closeInquiryModal();
+      showToast('Already removed. The list has been refreshed.', 'info');
+      fetchCounselorContacts();
+      return;
+    }
+    showToast(err.message || 'Could not remove this applicant. Try again.', 'error', 6000);
+    return;
   }
+  closeInquiryModal();
+  showToast(res?.message || 'Removed from Counselor Applications.', 'success');
+  fetchCounselorContacts();
 };
+window.revokeCounselorInvitation = window.removeCounselorApplicant;
 
 
 function compressImage(file, maxDimension = 800, quality = 0.85) {

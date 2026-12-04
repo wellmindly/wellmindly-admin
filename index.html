@@ -27,7 +27,7 @@
           <p>Administrative & Clinical Command Center</p>
           <span class="auth-badge-role"><i class="bx bx-lock-alt"></i> Clinical Admin Access</span>
         </div>
-        <form id="login-form">
+        <form id="login-form" novalidate>
           <div class="form-group">
             <label for="email"><i class="bx bx-envelope"></i> Email Address</label>
             <input type="email" id="email" required placeholder="admin@wellmindly.com" autocomplete="username" />
@@ -1186,7 +1186,7 @@
                 <i class="bx bx-envelope" style="color: hsl(var(--primary-plum)); margin-right: 6px;"></i>
                 Issue Counselor Invitation
               </h3>
-              <form id="invite-counselor-form" class="invite-counselor-form" style="display: grid; grid-template-columns: 1fr 1fr 1.5fr auto; gap: 16px; align-items: end;">
+              <form id="invite-counselor-form" novalidate class="invite-counselor-form" style="display: grid; grid-template-columns: 1fr 1fr 1.5fr auto; gap: 16px; align-items: end;">
                 <div class="form-group" style="margin-bottom: 0;">
                   <label style="font-size: 11px; font-weight: 700; color: hsl(var(--text-secondary)); text-transform: uppercase; margin-bottom: 6px; display: block;">First Name</label>
                   <input type="text" id="invite-first-name" required placeholder="e.g. Sarah" style="width: 100%; padding: 10px 14px; font-size: 13px; border-radius: 10px; background: hsl(var(--bg-dark) / 0.6); border: 1px solid hsl(var(--border-glass)); color: white;" />
@@ -2180,7 +2180,7 @@
           <button class="btn-close-modal" aria-label="Close" onclick="closeRescheduleModal()"><i class="bx bx-x"></i></button>
         </div>
         <div class="modal-body" style="padding: 24px;">
-          <form id="reschedule-session-form" style="display: flex; flex-direction: column; gap: 16px;">
+          <form id="reschedule-session-form" novalidate style="display: flex; flex-direction: column; gap: 16px;">
             <input type="hidden" id="reschedule-session-id" />
             
             <div class="form-group">
@@ -2208,25 +2208,21 @@
     <div id="admin-toast-container" style="position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none;"></div>
 
     <!-- Modal: Custom Alert / Info Modal -->
-    <div id="modal-custom-alert" class="modal-wrapper hidden" style="z-index: 9998;">
-      <div class="modal-card width-md" style="max-width: 480px;">
-        <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.1);">
-          <div>
-            <h2 id="custom-alert-title" style="font-size: 18px; font-weight: 700; color: white;">Notification</h2>
-          </div>
-          <button class="btn-close-modal" aria-label="Close" onclick="closeCustomAlertModal()"><i class="bx bx-x"></i></button>
-        </div>
-        <div class="modal-body" style="padding: 24px;">
-          <p id="custom-alert-message" style="font-size: 14px; line-height: 1.6; color: #cbd5e1; white-space: pre-line; margin-bottom: 16px;"></p>
-          <div id="custom-alert-link-container" class="hidden" style="margin-bottom: 16px; background: rgba(15, 23, 42, 0.8); padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15);">
-            <label style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; display: block; margin-bottom: 6px;">Setup Link</label>
+    <div id="modal-custom-alert" class="modal-wrapper app-dialog hidden" style="z-index: 9998;" role="dialog" aria-modal="true" aria-labelledby="custom-alert-title">
+      <div class="modal-card width-sm" style="max-width: 460px; text-align: center;">
+        <div class="modal-body" style="padding: 28px 26px;">
+          <div id="custom-alert-icon" class="app-dialog-icon"><i class="bx bx-check-circle"></i></div>
+          <h3 id="custom-alert-title" class="app-dialog-title">Done</h3>
+          <p id="custom-alert-message" class="app-dialog-message" style="white-space: pre-line;"></p>
+          <div id="custom-alert-link-container" class="hidden" style="margin: 0 0 16px; text-align: left; background: rgba(15, 23, 42, 0.8); padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15);">
+            <label for="custom-alert-link-input" style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; display: block; margin-bottom: 6px;">Setup Link</label>
             <div style="display: flex; gap: 8px;">
-              <input type="text" id="custom-alert-link-input" readonly style="flex: 1; font-size: 12px; padding: 8px; border-radius: 6px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2); color: white;" />
-              <button id="btn-copy-alert-link" class="btn-primary small" style="font-size: 11px; padding: 6px 12px;">Copy</button>
+              <input type="text" id="custom-alert-link-input" readonly style="flex: 1; min-width: 0; font-size: 12px; padding: 8px; border-radius: 6px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2); color: white;" />
+              <button type="button" id="btn-copy-alert-link" class="btn-primary small" style="font-size: 11px; padding: 6px 12px;">Copy</button>
             </div>
           </div>
-          <div style="display: flex; justify-content: flex-end;">
-            <button class="btn-primary" onclick="closeCustomAlertModal()">OK</button>
+          <div class="app-dialog-actions">
+            <button type="button" id="btn-custom-alert-ok" class="btn-primary app-dialog-confirm" onclick="closeCustomAlertModal()">OK</button>
           </div>
         </div>
       </div>
@@ -2260,7 +2256,7 @@
           <button class="btn-close-modal" aria-label="Close" id="btn-close-add-domain-modal"><i class="bx bx-x"></i></button>
         </div>
         <div class="modal-body" style="padding: 24px;">
-          <form id="form-add-allowed-domain" style="display: flex; flex-direction: column; gap: 16px;">
+          <form id="form-add-allowed-domain" novalidate style="display: flex; flex-direction: column; gap: 16px;">
             <div class="form-group">
               <label for="input-new-domain" style="font-size: 13px; font-weight: 600; color: white;">Domain Name <span style="color: #ef4444;">*</span></label>
               <input type="text" id="input-new-domain" class="form-input" placeholder="e.g. ves.ac.in or @ves.ac.in" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 10px; border-radius: 8px; width: 100%; font-size: 13px;" />
@@ -2290,7 +2286,7 @@
           <button class="btn-close-modal" aria-label="Close" id="btn-close-add-bypass-modal"><i class="bx bx-x"></i></button>
         </div>
         <div class="modal-body" style="padding: 24px;">
-          <form id="form-add-bypass-email" style="display: flex; flex-direction: column; gap: 16px;">
+          <form id="form-add-bypass-email" novalidate style="display: flex; flex-direction: column; gap: 16px;">
             <div class="form-group">
               <label for="input-new-bypass-email" style="font-size: 13px; font-weight: 600; color: white;">Student Email Address <span style="color: #ef4444;">*</span></label>
               <input type="email" id="input-new-bypass-email" class="form-input" placeholder="e.g. jmalani54@gmail.com" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 10px; border-radius: 8px; width: 100%; font-size: 13px;" />
