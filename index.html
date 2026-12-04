@@ -1605,256 +1605,331 @@
           </div>
 
           <!-- TAB: Policy Guide -->
+          <!-- Every claim on this page was checked against the code on 2026-12-04.
+               When a policy, consent screen or rule changes in another repo, update the matching card here
+               and the "Checked against the apps" date. Sources are named on each card. -->
           <div id="tab-policies" class="tab-pane hidden">
-            <!-- Policy Header Hero Banner -->
-            <div class="glass-card" style="padding: 24px; margin-bottom: 24px; background: linear-gradient(135deg, rgba(122, 91, 147, 0.15), rgba(5, 149, 157, 0.15)); border: 1px solid rgba(122, 91, 147, 0.3); border-radius: 16px;">
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+            <div class="glass-card pg-hero">
+              <div class="pg-hero-top">
                 <div>
-                  <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: rgba(122, 91, 147, 0.25); color: #c084fc; font-size: 22px;">
-                      <i class="bx bxs-book-content"></i>
-                    </span>
-                    <h3 style="font-size: 19px; font-weight: 700; color: white; margin: 0;">Unified Policy & Governance Guide</h3>
-                    <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px; padding: 3px 8px; border-radius: 12px; font-weight: 600;">Active Standard v2026.4</span>
+                  <div class="pg-hero-title">
+                    <span class="pg-hero-icon"><i class="bx bxs-book-content"></i></span>
+                    <h3>Policy Guide</h3>
+                    <span class="pg-badge pg-badge-green">Checked against the apps: 4 Dec 2026</span>
                   </div>
-                  <p style="font-size: 13px; color: #94a3b8; line-height: 1.5; max-width: 760px; margin: 0;">
-                    Complete operational and clinical manual governing WellMindly. All counselors, university administrators, moderators, and support engineers are bound by these protocols.
+                  <p class="pg-lead">
+                    Every policy, set of rules and consent screen that WellMindly asks students, counselors, university staff and admins to accept:
+                    where it appears, what it says, how acceptance is recorded, and a link to the live text. Below that are the gaps still open
+                    and the rules the platform actually enforces.
                   </p>
                 </div>
-                <div style="display: flex; gap: 10px; align-items: center;">
-                  <button type="button" class="btn-secondary" onclick="window.print()" style="display: flex; align-items: center; gap: 6px; padding: 10px 16px; font-size: 12.5px;">
-                    <i class="bx bx-printer"></i>
-                    <span>Print / Save PDF</span>
-                  </button>
-                </div>
+                <button type="button" class="btn-secondary pg-print" onclick="window.print()">
+                  <i class="bx bx-printer"></i><span>Print / Save PDF</span>
+                </button>
               </div>
-
-              <!-- Quick Policy Highlights Strip -->
-              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.08);">
-                <div style="background: rgba(0,0,0,0.25); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
-                  <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Data Privacy</div>
-                  <div style="font-size: 13px; font-weight: 700; color: #38bdf8; margin-top: 2px;">Encrypted database</div>
-                </div>
-                <div style="background: rgba(0,0,0,0.25); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
-                  <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Emergency Triage</div>
-                  <div style="font-size: 13px; font-weight: 700; color: #ef4444; margin-top: 2px;">988 Immediate Protocol</div>
-                </div>
-                <div style="background: rgba(0,0,0,0.25); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
-                  <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">Cancellation Window</div>
-                  <div style="font-size: 13px; font-weight: 700; color: #f59e0b; margin-top: 2px;">24-Hour Notice Rule</div>
-                </div>
-                <div style="background: rgba(0,0,0,0.25); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
-                  <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700;">TalkMindly Civility</div>
-                  <div style="font-size: 13px; font-weight: 700; color: #10b981; margin-top: 2px;">Zero-Tolerance Safety</div>
-                </div>
+              <div class="pg-stats">
+                <div class="pg-stat"><div class="pg-stat-label">Shown to users</div><div class="pg-stat-val" id="pg-count-user">0</div></div>
+                <div class="pg-stat"><div class="pg-stat-label">Acceptance saved on our server</div><div class="pg-stat-val">1 of 4</div></div>
+                <div class="pg-stat"><div class="pg-stat-label">Gaps to fix</div><div class="pg-stat-val pg-amber" id="pg-count-gap">0</div></div>
+                <div class="pg-stat"><div class="pg-stat-label">Internal rules</div><div class="pg-stat-val" id="pg-count-internal">0</div></div>
               </div>
             </div>
 
-            <!-- Search & Category Filter Navigation Bar -->
-            <div class="filter-bar glass-card" style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 24px;">
-              <div class="search-box" style="flex: 1; min-width: 280px;">
+            <div class="filter-bar glass-card pg-filters">
+              <div class="search-box" style="flex: 1; min-width: 260px;">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-policy-guide" placeholder="Search policies by keyword (e.g. privacy, 24-hr, suicide, moderation, ethics, confidentiality)..." />
+                <input type="text" id="search-policy-guide" aria-label="Search policies" placeholder="Search (e.g. Gemini, cookies, cancel, crisis, nickname)" />
               </div>
-              <div id="policy-category-filters" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button type="button" class="btn-primary small policy-filter-btn" data-category="all" style="font-size: 11.5px; padding: 7px 12px;">All Policies (6)</button>
-                <button type="button" class="btn-secondary small policy-filter-btn" data-category="privacy" style="font-size: 11.5px; padding: 7px 12px;">Privacy</button>
-                <button type="button" class="btn-secondary small policy-filter-btn" data-category="crisis" style="font-size: 11.5px; padding: 7px 12px;">Emergency Escalation</button>
-                <button type="button" class="btn-secondary small policy-filter-btn" data-category="ethics" style="font-size: 11.5px; padding: 7px 12px;">Counselor Ethics</button>
-                <button type="button" class="btn-secondary small policy-filter-btn" data-category="sessions" style="font-size: 11.5px; padding: 7px 12px;">Session Booking</button>
-                <button type="button" class="btn-secondary small policy-filter-btn" data-category="safety" style="font-size: 11.5px; padding: 7px 12px;">TalkMindly Safety</button>
-                <button type="button" class="btn-secondary small policy-filter-btn" data-category="access" style="font-size: 11.5px; padding: 7px 12px;">Access Control</button>
+              <div id="policy-category-filters" class="pg-filter-buttons" role="group" aria-label="Filter by audience">
+                <button type="button" class="btn-primary small policy-filter-btn" data-category="all" aria-pressed="true">All</button>
+                <button type="button" class="btn-secondary small policy-filter-btn" data-category="student" aria-pressed="false">Students</button>
+                <button type="button" class="btn-secondary small policy-filter-btn" data-category="counselor" aria-pressed="false">Counselors</button>
+                <button type="button" class="btn-secondary small policy-filter-btn" data-category="university" aria-pressed="false">University staff</button>
+                <button type="button" class="btn-secondary small policy-filter-btn" data-category="admin" aria-pressed="false">Admins</button>
               </div>
             </div>
 
-            <!-- Policy Cards Container -->
-            <div id="policy-cards-grid" style="display: flex; flex-direction: column; gap: 20px;">
+            <div id="policy-cards-grid">
+              <!-- ============ PART 1: What users are asked to accept ============ -->
+              <h3 class="pg-section-title" data-pg-section="user"><i class="bx bx-check-shield"></i> What users are asked to accept</h3>
 
-              <!-- POLICY 1: Student Data Privacy -->
-              <div class="glass-card policy-item-card" data-category="privacy" style="padding: 24px; border-left: 4px solid #38bdf8;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-                  <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 32px; height: 32px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 18px;">
-                      <i class="bx bxs-lock-alt"></i>
-                    </span>
-                    <div>
-                      <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: white;">1. Student Data Privacy Standard</h4>
-                      <span style="font-size: 11.5px; color: #94a3b8;">Section 101 • Institutional Security & Student Rights</span>
-                    </div>
-                  </div>
-                  <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 11px; padding: 4px 10px; border-radius: 8px;">Privacy Standard</span>
+              <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student counselor university" style="border-left-color: #38bdf8;">
+                <div class="pg-card-head">
+                  <h4>Privacy Policy</h4>
+                  <span class="pg-badge">Last updated 1 Dec 2026</span>
                 </div>
-                <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6; space-y: 10px;">
-                  <p style="margin-top: 0;">
-                    <strong>Core Principle:</strong> All student quiz scores, check-ins, journal entries, and counselor appointment histories are confidential student records. Access them only when needed to support a student.
-                  </p>
-                  <ul style="margin: 10px 0 14px 20px; padding: 0;">
-                    <li style="margin-bottom: 6px;"><strong>Encryption Standard:</strong> The production database is encrypted at rest (AWS RDS with a KMS key), and the console and API are served over HTTPS.</li>
-                    <li style="margin-bottom: 6px;"><strong>Anonymity in Peer Spaces:</strong> In TalkMindly peer spaces, student real names and institutional IDs are strictly decoupled. System-generated pseudonyms protect user privacy.</li>
-                    <li style="margin-bottom: 6px;"><strong>Role-Based Access Control:</strong> Counselors may only view records for students with active or scheduled appointments.</li>
-                    <li style="margin-bottom: 6px;"><strong>Right to Erasure & Export:</strong> Students hold the right to export longitudinal records or submit an account anonymization request via support.</li>
-                  </ul>
-                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
-                    <button class="btn-secondary small" onclick="switchTab('students')"><i class="bx bx-user"></i> Student Registry</button>
-                    <button class="btn-secondary small" onclick="switchTab('quizzes')"><i class="bx bx-file"></i> Assessments Hub</button>
-                  </div>
+                <div class="pg-chips"><span class="pg-chip">Students</span><span class="pg-chip pg-chip-dim">Linked from counselor and university cookie banners</span></div>
+                <dl class="pg-facts">
+                  <dt>Where it is shown</dt>
+                  <dd>Sign-in and sign-up screen ("By continuing, you agree to our Terms of Service and Privacy Policy"), website footer, Profile &rsaquo; Privacy policy, the Delete account page, and the cookie banners on the counselor and university portals.</dd>
+                  <dt>What it covers</dt>
+                  <dd>What we collect; that WriteMindly messages, TalkMindly posts and check-in scores are sent to Google Gemini; who we share with (AWS, Google, Apple, analytics, email provider); nothing individual is shared with universities; deletion within 30 days and backups kept up to 7 days; user rights; age 16 and over; contact Info@wellmindly.com.</dd>
+                  <dt>How acceptance is recorded</dt>
+                  <dd><span class="pg-warn">Not recorded.</span> Agreement is implied by continuing past the sign-in screen.</dd>
+                  <dt>Source</dt>
+                  <dd><code>wellmindly-frontend-student/src/pages/legal/legalContent.ts</code></dd>
+                </dl>
+                <div class="pg-actions">
+                  <a class="btn-secondary small" href="https://wellmindly.com/privacy" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Open Privacy Policy</a>
+                  <a class="btn-secondary small" href="https://wellmindly.com/privacy#ai-processing" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> AI processing section</a>
                 </div>
               </div>
 
-              <!-- POLICY 2: Clinical Emergency & Crisis Escalation Protocol -->
-              <div class="glass-card policy-item-card" data-category="crisis" style="padding: 24px; border-left: 4px solid #ef4444;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-                  <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 32px; height: 32px; border-radius: 8px; background: rgba(239, 68, 68, 0.15); color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 18px;">
-                      <i class="bx bxs-error-circle"></i>
-                    </span>
-                    <div>
-                      <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: white;">2. Clinical Emergency & Crisis Escalation Protocol</h4>
-                      <span style="font-size: 11.5px; color: #94a3b8;">Section 201 • Life Safety & High Distress Triage</span>
-                    </div>
-                  </div>
-                  <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; font-size: 11px; padding: 4px 10px; border-radius: 8px;">Life Safety Protocol</span>
+              <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student" style="border-left-color: #a855f7;">
+                <div class="pg-card-head">
+                  <h4>Terms of Service</h4>
+                  <span class="pg-badge">Last updated 20 Nov 2026</span>
                 </div>
-                <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-                  <p style="margin-top: 0;">
-                    <strong>Trigger Criteria:</strong> Any TalkMindly message that the safety check flags as crisis content is held for review and appears in the Safety Queue.
-                  </p>
-                  <ul style="margin: 10px 0 14px 20px; padding: 0;">
-                    <li style="margin-bottom: 6px;"><strong>Immediate Client Interruption:</strong> The student UI immediately renders the Emergency Crisis Modal with 1-click links to the 988 Suicide & Crisis Lifeline (call/text 988), Crisis Text Line (text HOME to 741741), and campus security dispatch.</li>
-                    <li style="margin-bottom: 6px;"><strong>Platform Triage Banner:</strong> Super Admin dashboard receives a high-priority alert with immediate red glowing badge in the Requires Attention feed.</li>
-                    <li style="margin-bottom: 6px;"><strong>Counselor Priority Routing:</strong> If the student has an assigned counselor, the counselor is notified via urgent portal alert and email to initiate welfare contact.</li>
-                    <li style="margin-bottom: 6px;"><strong>Non-Delayed Response SLA:</strong> Clinical review of critical alerts must commence within 15 minutes during operating hours.</li>
-                  </ul>
-                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
-                    <button class="btn-secondary small" onclick="switchTab('moderation')"><i class="bx bx-shield-quarter"></i> Safety Queue</button>
-                    <button class="btn-secondary small" onclick="switchTab('overview')"><i class="bx bx-radar"></i> Live Triage</button>
-                  </div>
+                <div class="pg-chips"><span class="pg-chip">Students</span></div>
+                <dl class="pg-facts">
+                  <dt>Where it is shown</dt>
+                  <dd>The same sign-in and sign-up line, the website footer and the Delete account page.</dd>
+                  <dt>What it covers</dt>
+                  <dd>Age 16 and over; WellMindly is not a medical, diagnostic or emergency service; TalkMindly community guidelines (section 4); AI features; students own their content; acceptable use; suspension; governed by UAE law.</dd>
+                  <dt>How acceptance is recorded</dt>
+                  <dd><span class="pg-warn">Not recorded.</span> Agreement is implied by continuing.</dd>
+                  <dt>Source</dt>
+                  <dd><code>wellmindly-frontend-student/src/pages/legal/legalContent.ts</code></dd>
+                </dl>
+                <div class="pg-actions">
+                  <a class="btn-secondary small" href="https://wellmindly.com/terms" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Open Terms of Service</a>
+                  <a class="btn-secondary small" href="https://wellmindly.com/terms#community" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Community guidelines</a>
                 </div>
               </div>
 
-              <!-- POLICY 3: Counselor Code of Ethics & Practice Standards -->
-              <div class="glass-card policy-item-card" data-category="ethics" style="padding: 24px; border-left: 4px solid #a855f7;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-                  <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 32px; height: 32px; border-radius: 8px; background: rgba(168, 85, 247, 0.15); color: #a855f7; display: flex; align-items: center; justify-content: center; font-size: 18px;">
-                      <i class="bx bxs-certification"></i>
-                    </span>
-                    <div>
-                      <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: white;">3. Counselor Code of Ethics & Professional Practice</h4>
-                      <span style="font-size: 11.5px; color: #94a3b8;">Section 301 • Clinical Credentialing & Ethical Conduct</span>
-                    </div>
-                  </div>
-                  <span class="badge" style="background: rgba(168, 85, 247, 0.15); color: #c084fc; font-size: 11px; padding: 4px 10px; border-radius: 8px;">Licensed Standards</span>
+              <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student" style="border-left-color: #c084fc;">
+                <div class="pg-card-head">
+                  <h4>WriteMindly: AI consent</h4>
+                  <span class="pg-badge">In-app screen</span>
                 </div>
-                <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-                  <p style="margin-top: 0;">
-                    <strong>Scope & Qualification:</strong> All practicing WellMindly therapists must hold valid state licensure (e.g. LCSW, LMFT, LPC, PsyD, PhD, MD) or verified professional counseling certification.
-                  </p>
-                  <ul style="margin: 10px 0 14px 20px; padding: 0;">
-                    <li style="margin-bottom: 6px;"><strong>Mandatory Documentation:</strong> Counselors must submit objective, confidential post-session evaluations in the Counselor Portal within 24 hours of session completion.</li>
-                    <li style="margin-bottom: 6px;"><strong>Dual Relationship Prohibition:</strong> Counselors are prohibited from engaging in personal, romantic, or commercial interactions with students outside the platform.</li>
-                    <li style="margin-bottom: 6px;"><strong>Non-Abandonment Rule:</strong> Counselors must maintain continuous weekly slot availability as committed during onboarding, and provide at least 30 days advance notice before pausing availability.</li>
-                    <li style="margin-bottom: 6px;"><strong>Dr. Title Regulation:</strong> Only counselors holding doctoral credentials (MD, PhD, PsyD) may be designated with the "Dr." prefix in master calendar and directories.</li>
-                  </ul>
-                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
-                    <button class="btn-secondary small" onclick="switchTab('counselors')"><i class="bx bx-id-card"></i> Counselor Apps</button>
-                    <button class="btn-secondary small" onclick="switchTab('counselor-mgmt')"><i class="bx bx-user-check"></i> Provisioning Roster</button>
-                  </div>
+                <div class="pg-chips"><span class="pg-chip">Students</span></div>
+                <dl class="pg-facts">
+                  <dt>Where it is shown</dt>
+                  <dd>A "Before you start" screen before the first WriteMindly message. It links to the crisis page first, so nobody has to allow anything to get help.</dd>
+                  <dt>What it says</dt>
+                  <dd>Replies come from Google Gemini. The message typed and the earlier messages in that chat are sent to Google. Name, email and account details are not sent, and the words are not saved. Choices: <em>Allow and continue</em>, or decline (nothing is sent).</dd>
+                  <dt>How acceptance is recorded</dt>
+                  <dd>On the student's device only (<code>writemindlyAiConsent.v1</code>), not on our server. A new device, or clearing app data, asks again. Students can turn it off in Profile &rsaquo; Privacy choices.</dd>
+                  <dt>Source</dt>
+                  <dd><code>wellmindly-frontend-student/src/components/writemindly/ConsentScreen.tsx</code></dd>
+                </dl>
+                <div class="pg-actions">
+                  <a class="btn-secondary small" href="https://wellmindly.com/privacy#ai-processing" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Privacy Policy, AI section</a>
                 </div>
               </div>
 
-              <!-- POLICY 4: Session Booking & Cancellation Regulations -->
-              <div class="glass-card policy-item-card" data-category="sessions" style="padding: 24px; border-left: 4px solid #f59e0b;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-                  <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 32px; height: 32px; border-radius: 8px; background: rgba(245, 158, 11, 0.15); color: #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 18px;">
-                      <i class="bx bxs-calendar-check"></i>
-                    </span>
-                    <div>
-                      <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: white;">4. Session Booking, 24-Hr Reschedule & No-Show Regulations</h4>
-                      <span style="font-size: 11.5px; color: #94a3b8;">Section 401 • Encounter Scheduling & Time Governance</span>
-                    </div>
-                  </div>
-                  <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; font-size: 11px; padding: 4px 10px; border-radius: 8px;">Operational Rule</span>
+              <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student admin" style="border-left-color: #10b981;">
+                <div class="pg-card-head">
+                  <h4>TalkMindly: "Before you join" rules</h4>
+                  <span class="pg-badge">In-app screen</span>
                 </div>
-                <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-                  <p style="margin-top: 0;">
-                    <strong>Scheduling Windows:</strong> Sessions are booked in 45-minute clinical windows via Daily.co end-to-end encrypted video rooms.
-                  </p>
-                  <ul style="margin: 10px 0 14px 20px; padding: 0;">
-                    <li style="margin-bottom: 6px;"><strong>24-Hour Cancellation Policy:</strong> Students or counselors may reschedule or cancel appointments up to 24 hours prior to scheduled start time without restriction.</li>
-                    <li style="margin-bottom: 6px;"><strong>Late Cancellations (&lt;24 hours):</strong> Recorded as a Late Cancellation event. Repeated occurrences (&gt;2 per academic semester) trigger an automatic support review.</li>
-                    <li style="margin-bottom: 6px;"><strong>No-Show Protocol:</strong> Counselors remain in the video waiting room for 15 minutes. If student fails to join, the session is archived as NO_SHOW and an automated welfare outreach email is dispatched.</li>
-                    <li style="margin-bottom: 6px;"><strong>Admin Reassignment Authority:</strong> Super Admins possess full authority to reassign appointments in the Master Calendar across active, verified counselors in event of clinical emergencies.</li>
-                  </ul>
-                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
-                    <button class="btn-secondary small" onclick="switchTab('master-calendar')"><i class="bx bx-calendar"></i> Master Calendar</button>
-                    <button class="btn-secondary small" onclick="switchTab('dual-feedback')"><i class="bx bx-star"></i> Session Evaluations</button>
-                  </div>
+                <div class="pg-chips"><span class="pg-chip">Students</span></div>
+                <dl class="pg-facts">
+                  <dt>Where it is shown</dt>
+                  <dd>The first time a student opens TalkMindly. They must accept, and pick a nickname and avatar, before they can post.</dd>
+                  <dt>What it says</dt>
+                  <dd>Other students see the nickname and avatar, never the real name. Our team can see who wrote what. Notes that sound like a crisis are hidden for review, the review is not instant, and this is not an emergency service. Strong language is blocked. Reported notes come down while the team looks.</dd>
+                  <dt>How acceptance is recorded</dt>
+                  <dd>On our server, as a yes/no flag on the student account (<code>talkTermsAccepted</code>). No date and no version are kept.</dd>
+                  <dt>Source</dt>
+                  <dd><code>wellmindly-frontend-student/src/components/talk/TalkOnboarding.tsx</code>, backend <code>POST /api/talk/profile</code></dd>
+                </dl>
+                <div class="pg-actions">
+                  <a class="btn-secondary small" href="https://wellmindly.com/terms#community" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Full community guidelines</a>
+                  <button type="button" class="btn-secondary small" onclick="switchTab('moderation')"><i class="bx bx-shield-quarter"></i> Moderation queue</button>
                 </div>
               </div>
 
-              <!-- POLICY 5: TalkMindly Safety & Content Moderation Guidelines -->
-              <div class="glass-card policy-item-card" data-category="safety" style="padding: 24px; border-left: 4px solid #10b981;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-                  <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 32px; height: 32px; border-radius: 8px; background: rgba(16, 185, 129, 0.15); color: #10b981; display: flex; align-items: center; justify-content: center; font-size: 18px;">
-                      <i class="bx bxs-shield-half"></i>
-                    </span>
-                    <div>
-                      <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: white;">5. TalkMindly Community Civility & Content Moderation Guidelines</h4>
-                      <span style="font-size: 11.5px; color: #94a3b8;">Section 501 • Peer Community Safety & Automated Enforcement</span>
-                    </div>
-                  </div>
-                  <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; font-size: 11px; padding: 4px 10px; border-radius: 8px;">Zero-Tolerance</span>
+              <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student counselor university admin" style="border-left-color: #f59e0b;">
+                <div class="pg-card-head">
+                  <h4>Cookie and analytics consent</h4>
+                  <span class="pg-badge">All four apps</span>
                 </div>
-                <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-                  <p style="margin-top: 0;">
-                    <strong>Mission:</strong> TalkMindly provides an anonymous, compassionate peer support community for collegiate students navigating academic and emotional stressors.
-                  </p>
-                  <ul style="margin: 10px 0 14px 20px; padding: 0;">
-                    <li style="margin-bottom: 6px;"><strong>Prohibited Content:</strong> Profanity, harassment, bullying, doxxing, academic cheating solicitation, hate speech, and explicit self-harm instructions are strictly blocked.</li>
-                    <li style="margin-bottom: 6px;"><strong>Automated Multi-Layer Defense:</strong> Submissions undergo deterministic clinical heuristic scanning followed by Google Gemini AI toxicity analysis before publication. Flagged posts are rejected immediately and routed to the moderation queue.</li>
-                    <li style="margin-bottom: 6px;"><strong>User Flagging Mechanism:</strong> Any participant may report a post with a reason (Crisis, Harassment, Inappropriate, Spam). Flagged items are placed into immediate moderator escrow.</li>
-                    <li style="margin-bottom: 6px;"><strong>Moderator Actions:</strong> Administrators may Approve (reinstate), Delete (purge), or permanently Mute repeat offenders.</li>
-                  </ul>
-                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
-                    <button class="btn-secondary small" onclick="switchTab('moderation')"><i class="bx bx-shield-quarter"></i> Moderation Queue</button>
-                  </div>
+                <div class="pg-chips"><span class="pg-chip">Students</span><span class="pg-chip">Counselors</span><span class="pg-chip">University staff</span><span class="pg-chip">Admins</span></div>
+                <dl class="pg-facts">
+                  <dt>Where it is shown</dt>
+                  <dd>A banner on the student website, a first-launch prompt in the Android and iOS apps, and a banner on each of the counselor, university and admin portals.</dd>
+                  <dt>What it says</dt>
+                  <dd>Analytics (Google Analytics, plus Microsoft Clarity on the student, counselor and university apps) starts only after the person allows it. Clarity is never used in this admin console.</dd>
+                  <dt>How acceptance is recorded</dt>
+                  <dd>On the device only (<code>wellmindly_cookie_consent_v1</code>). It can be changed from the website footer, Profile &rsaquo; Privacy choices in the student app, or "Cookie &amp; Privacy Preferences" in this sidebar.</dd>
+                  <dt>Source</dt>
+                  <dd><code>CookieConsentBanner.tsx</code> in each portal, <code>wellmindly-admin/src/analytics.js</code></dd>
+                </dl>
+                <div class="pg-actions">
+                  <a class="btn-secondary small" href="https://wellmindly.com/privacy#google-services" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Privacy Policy, analytics section</a>
+                  <button type="button" class="btn-secondary small" onclick="window.openConsentPreferences()"><i class="bx bx-cookie"></i> My preferences here</button>
                 </div>
               </div>
 
-              <!-- POLICY 6: Institutional Access Control & University Whitelisting -->
-              <div class="glass-card policy-item-card" data-category="access" style="padding: 24px; border-left: 4px solid #06b6d4;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
-                  <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 32px; height: 32px; border-radius: 8px; background: rgba(6, 182, 212, 0.15); color: #06b6d4; display: flex; align-items: center; justify-content: center; font-size: 18px;">
-                      <i class="bx bxs-key"></i>
-                    </span>
-                    <div>
-                      <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: white;">6. Institutional University Access Control & Domain Whitelisting Standards</h4>
-                      <span style="font-size: 11.5px; color: #94a3b8;">Section 601 • Campus Eligibility & Counseling Entitlement</span>
-                    </div>
-                  </div>
-                  <span class="badge" style="background: rgba(6, 182, 212, 0.15); color: #22d3ee; font-size: 11px; padding: 4px 10px; border-radius: 8px;">Access Governance</span>
+              <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student" style="border-left-color: #ef4444;">
+                <div class="pg-card-head">
+                  <h4>"Not an emergency service" notice and crisis helplines</h4>
+                  <span class="pg-badge">Notice only</span>
                 </div>
-                <div style="font-size: 13px; color: #cbd5e1; line-height: 1.6;">
-                  <p style="margin-top: 0;">
-                    <strong>Eligibility Rule:</strong> To preserve high clinical quality and prevent quota exhaustion, 1-on-1 human counseling sessions are restricted to verified students from partner university institutions or approved bypass accounts.
-                  </p>
-                  <ul style="margin: 10px 0 14px 20px; padding: 0;">
-                    <li style="margin-bottom: 6px;"><strong>Domain Verification:</strong> Students with verified institutional email domains (e.g. <code>@ves.ac.in</code>) receive full counseling booking entitlements automatically upon email confirmation.</li>
-                    <li style="margin-bottom: 6px;"><strong>Bypass Student Accounts:</strong> Super Admins can whitelist specific external accounts (e.g. transfer students, athletes, pilot participants) with an explicit recorded business reason.</li>
-                    <li style="margin-bottom: 6px;"><strong>Database Persistence:</strong> All access rules are stored in permanent PostgreSQL relational tables (<code>AllowedUniversityDomain</code> and <code>BypassStudentEmail</code>) and persist across system reboots and updates.</li>
-                    <li style="margin-bottom: 6px;"><strong>Real-Time Verification:</strong> Email verification tester in the Access Control panel allows administrators to test eligibility immediately before granting access.</li>
-                  </ul>
-                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
-                    <button class="btn-secondary small" onclick="switchTab('access-control')"><i class="bx bx-shield-check"></i> Manage Access Rules</button>
-                    <button class="btn-secondary small" onclick="switchTab('university')"><i class="bx bx-school"></i> University Requests</button>
-                  </div>
+                <div class="pg-chips"><span class="pg-chip">Students</span></div>
+                <dl class="pg-facts">
+                  <dt>Where it is shown</dt>
+                  <dd>The opening of the Privacy Policy and the Terms, the WriteMindly consent screen, the TalkMindly rules, the crisis strip on the dashboard, and the public crisis page.</dd>
+                  <dt>What it says</dt>
+                  <dd>WellMindly is not a medical or emergency service. The crisis page lists helplines for the student's country (chosen from the device, and changeable); it does not show a single number for everyone.</dd>
+                  <dt>How acceptance is recorded</dt>
+                  <dd>Nothing to accept.</dd>
+                  <dt>Source</dt>
+                  <dd><code>wellmindly-frontend-student/src/pages/CrisisPage.tsx</code>, helplines in backend <code>prisma/data/hotlines.json</code></dd>
+                </dl>
+                <div class="pg-actions">
+                  <a class="btn-secondary small" href="https://wellmindly.com/crisis" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Open crisis page</a>
                 </div>
               </div>
 
+              <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student" style="border-left-color: #64748b;">
+                <div class="pg-card-head">
+                  <h4>Account deletion page</h4>
+                  <span class="pg-badge">Required by Google Play</span>
+                </div>
+                <div class="pg-chips"><span class="pg-chip">Students</span></div>
+                <dl class="pg-facts">
+                  <dt>Where it is shown</dt>
+                  <dd>Public page linked from the Play Store listing; students can also delete their account inside the app.</dd>
+                  <dt>What it says</dt>
+                  <dd>How to delete an account, what is deleted and what limited records are kept.</dd>
+                  <dt>Source</dt>
+                  <dd><code>wellmindly-frontend-student/src/pages/DeleteAccountPage.tsx</code></dd>
+                </dl>
+                <div class="pg-actions">
+                  <a class="btn-secondary small" href="https://wellmindly.com/delete-account" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Open deletion page</a>
+                </div>
+              </div>
+
+              <!-- ============ PART 2: Gaps ============ -->
+              <h3 class="pg-section-title" data-pg-section="gap"><i class="bx bx-error"></i> Gaps to fix</h3>
+
+              <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="counselor">
+                <h4>Counselors accept no terms</h4>
+                <p>The invite and profile set-up screens show no terms, confidentiality agreement or code of conduct. The only policy link counselors see is in their cookie banner, and it opens the <em>student</em> Privacy Policy. Needs: counselor terms written by the owner, then a consent step in set-up.</p>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="university">
+                <h4>University staff accept no terms</h4>
+                <p>The university portal sign-in shows no terms or data-sharing agreement. The promise that universities only see groups of 10 or more students is enforced in code but not written down for them. Needs: a university data-sharing agreement.</p>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="admin">
+                <h4>Admins accept nothing before seeing student records</h4>
+                <p>This console shows individual students' names, emails and records, but sign-in shows no confidentiality or acceptable-use notice. Needs: a short notice on the sign-in screen.</p>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
+                <h4>Acceptance is not saved with a date and version</h4>
+                <p>Terms and Privacy acceptance is not stored at all; TalkMindly is a yes/no flag; WriteMindly is stored on the phone only. When a policy changes we cannot tell who accepted which version, or ask people to accept the new one. Needs a backend change (a consent record with policy, version and date).</p>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
+                <h4>Check-in insights use AI without an in-app notice</h4>
+                <p>After a check-in, the title, result band and scores are sent to Google Gemini to write one sentence. This is in Privacy Policy section 4 but students are not told in the app, unlike WriteMindly.</p>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
+                <h4>Terms only mention AI for WriteMindly</h4>
+                <p>Terms section 5 ("AI features") names WriteMindly only. TalkMindly safety checks and check-in insights also use Gemini; only the Privacy Policy says so.</p>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
+                <h4>Two different contact addresses</h4>
+                <p>The Delete account page gives privacy@wellmindly.com; the Privacy Policy and Terms give Info@wellmindly.com. Confirm both inboxes are read, or use one address.</p>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
+                <h4>TalkMindly rules overstate how reports work</h4>
+                <p>The rules say reported notes come down straight away. In fact a note is hidden for everyone after 2 different students report it, or at once if the reason is about safety; otherwise it is only hidden for the student who reported it. Replies are hidden on the first report. Either the copy or the rule should change.</p>
+              </div>
+
+              <!-- ============ PART 3: Internal rules ============ -->
+              <h3 class="pg-section-title" data-pg-section="internal"><i class="bx bx-cog"></i> Rules the platform enforces</h3>
+
+              <div class="glass-card policy-item-card pg-card" data-pg-section="internal" data-audience="admin counselor university" style="border-left-color: #38bdf8;">
+                <div class="pg-card-head"><h4>Who can see student data</h4></div>
+                <ul class="pg-list">
+                  <li><strong>Admins</strong> can open individual student records in this console. Open them only when you need to help that student.</li>
+                  <li><strong>Counselors</strong> can open a student's history only if they have had a session or written a note with that student.</li>
+                  <li><strong>Universities</strong> see totals only, never for fewer than 10 students, and any remainder that would reveal a smaller group is hidden too.</li>
+                  <li>Admin and university screens never receive raw quiz answers or chat text.</li>
+                  <li>The production database is encrypted at rest and backed up daily, with backups kept for 7 days. All traffic uses HTTPS.</li>
+                </ul>
+                <div class="pg-actions">
+                  <button type="button" class="btn-secondary small" onclick="switchTab('students')"><i class="bx bx-user"></i> Student registry</button>
+                  <button type="button" class="btn-secondary small" onclick="switchTab('university')"><i class="bx bx-school"></i> University</button>
+                </div>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card" data-pg-section="internal" data-audience="admin" style="border-left-color: #ef4444;">
+                <div class="pg-card-head"><h4>Crisis detection and escalation</h4></div>
+                <ul class="pg-list">
+                  <li>Every TalkMindly note and reply, and every WriteMindly message, goes through a fixed phrase check that works without AI. TalkMindly posts are also checked by Google Gemini.</li>
+                  <li>A TalkMindly post that looks like a crisis is hidden and appears in the moderation queue. If the AI check is down, posts are held for review instead of being published.</li>
+                  <li>WriteMindly answers a crisis message with helplines even when the AI is down.</li>
+                  <li>"Escalate" in the moderation queue records the action and emails the team. The email carries the post ID only, not the text or the author.</li>
+                  <li>No counselor is alerted automatically, and no response time is set. <span class="pg-warn">Owner to decide.</span></li>
+                </ul>
+                <div class="pg-actions">
+                  <button type="button" class="btn-secondary small" onclick="switchTab('moderation')"><i class="bx bx-shield-quarter"></i> Moderation queue</button>
+                  <a class="btn-secondary small" href="https://wellmindly.com/crisis" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Crisis page</a>
+                </div>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card" data-pg-section="internal" data-audience="admin" style="border-left-color: #10b981;">
+                <div class="pg-card-head"><h4>TalkMindly moderation</h4></div>
+                <ul class="pg-list">
+                  <li>Every note and reply is checked before it appears. Posts that break the rules are rejected; strong language is blocked.</li>
+                  <li>Reports: see the gap above for exactly when a reported post is hidden.</li>
+                  <li>Moderators can approve or reject held posts, and create or delete rooms. There is no mute or ban feature.</li>
+                </ul>
+                <div class="pg-actions">
+                  <button type="button" class="btn-secondary small" onclick="switchTab('moderation')"><i class="bx bx-shield-quarter"></i> Moderation queue</button>
+                </div>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card" data-pg-section="internal" data-audience="admin counselor student" style="border-left-color: #f59e0b;">
+                <div class="pg-card-head"><h4>Counseling sessions</h4></div>
+                <ul class="pg-list">
+                  <li>Sessions are 60 minutes, booked from the counselor's availability.</li>
+                  <li>Each session gets its own Jitsi video link, created by the backend.</li>
+                  <li>Students can cancel up to 30 minutes before the start. There is no late-cancellation penalty or tracking.</li>
+                  <li>Reminders go out 24 hours, 1 hour and 10 minutes before, when the reminder service is switched on.</li>
+                  <li>Counselors can mark a session Completed or No-show only after it has started. A saved final note cannot be edited.</li>
+                </ul>
+                <div class="pg-actions">
+                  <button type="button" class="btn-secondary small" onclick="switchTab('master-calendar')"><i class="bx bx-calendar"></i> Master calendar</button>
+                  <button type="button" class="btn-secondary small" onclick="switchTab('dual-feedback')"><i class="bx bx-star"></i> Session feedback</button>
+                </div>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card" data-pg-section="internal" data-audience="admin counselor" style="border-left-color: #a855f7;">
+                <div class="pg-card-head"><h4>Counselor onboarding</h4></div>
+                <ul class="pg-list">
+                  <li>Applications are reviewed in Counselor Apps. Approved counselors get an invite link that is valid for 7 days to set up their profile.</li>
+                  <li>Required qualifications and conduct rules are not written down anywhere in the product. <span class="pg-warn">Owner to decide.</span></li>
+                </ul>
+                <div class="pg-actions">
+                  <button type="button" class="btn-secondary small" onclick="switchTab('counselors')"><i class="bx bx-id-card"></i> Counselor apps</button>
+                  <button type="button" class="btn-secondary small" onclick="switchTab('counselor-mgmt')"><i class="bx bx-user-check"></i> Counselor management</button>
+                </div>
+              </div>
+
+              <div class="glass-card policy-item-card pg-card" data-pg-section="internal" data-audience="admin student" style="border-left-color: #06b6d4;">
+                <div class="pg-card-head"><h4>Who can book a counselor</h4></div>
+                <ul class="pg-list">
+                  <li>One-to-one sessions are open to students whose email domain is on the university list, or whose email is on the bypass list. Everyone else can use the rest of the app.</li>
+                  <li>The lists are stored in the database (<code>AllowedUniversityDomain</code>, <code>BypassEmail</code>); <code>data/access-control.json</code> in the backend is only a fallback.</li>
+                  <li>Use the email tester in Access Control to check someone before adding them. Removing a rule asks for confirmation.</li>
+                </ul>
+                <div class="pg-actions">
+                  <button type="button" class="btn-secondary small" onclick="switchTab('access-control')"><i class="bx bx-shield-check"></i> Access control</button>
+                </div>
+              </div>
+
+              <div id="policy-no-results" class="glass-card pg-empty hidden" role="status">No policies match this search.</div>
             </div>
           </div>
 

@@ -23,7 +23,8 @@ npm run preview
 - `index.html` (~2300 lines): the whole UI. Login screen, sidebar, 13 `#tab-*` panes (overview, students, quizzes, moderation, counselors, counselor-mgmt, master-calendar, dual-feedback, university, contacts, feedback, access-control, policies) and all static modals (`#modal-*`, `.modal-wrapper`). Handlers are inline `onclick="..."`, so a strict CSP is not possible until they are removed.
 - `src/main.js` (~6300 lines): everything else. `state` object; `switchTab(name)` (also `window.switchTab`); `apiRequest / apiFetch / apiPost / apiAction` (bearer token, base `VITE_API_URL`); Chart.js charts (call `destroyAllCharts` before redraw); `downloadCSV` (neutralises leading `= + - @`); `showToast`, `showAppDialog`/`confirmDialog` (use these, never `alert`/`confirm`); `escapeHtml`.
 - `src/analytics.js`: consent-gated GA only. Clarity is deliberately disabled here (student records). Event/param allow-lists are enforced.
-- `src/style.css` (~2900 lines), `src/counter.js` and `src/assets/*` are Vite-template leftovers (unused).
+- `src/style.css` holds all styles (linked from `index.html`). `src/counter.js` and `src/assets/*` are Vite-template leftovers (unused).
+- The Policy Guide tab (`#tab-policies`) lists every policy and consent shown to users, with links to the live text. Each claim was checked against the code; when a policy, consent screen or rule changes in another repo, update its card and the "Checked against the apps" date.
 
 ## Rules for editing main.js
 - Any server-supplied value that goes into an `innerHTML` template must go through `escapeHtml()`. For values passed as JS arguments inside `onclick="..."`, use `escapeHtml(JSON.stringify(v))` (see the moderation rows). Prefer `textContent` for modals and toasts.
