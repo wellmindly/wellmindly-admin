@@ -5060,10 +5060,15 @@ async function fetchAdminCounselors() {
           <span style="font-size: 11px; color: hsl(var(--text-secondary));">sessions</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small" onclick="toggleCounselorStatus('${c.id}', '${c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}')" style="padding: 6px 10px; font-size: 11px;">
+          <div style="display: inline-flex; gap: 6px; align-items: center;">
+          <button class="btn-secondary small" onclick="toggleCounselorStatus('${escapeHtml(c.id)}', '${c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}')" style="padding: 6px 10px; font-size: 11px;">
             <i class="bx ${c.status === 'ACTIVE' ? 'bx-block' : 'bx-check-circle'}"></i>
             <span>${c.status === 'ACTIVE' ? 'Suspend' : (c.status === 'UNDER_REVIEW' ? 'Approve' : 'Activate')}</span>
           </button>
+          <button class="btn-secondary small" onclick="removeCounselorFromDirectory('${escapeHtml(c.id)}')" title="Remove from Counselor Directory" aria-label="Remove ${escapeHtml(c.user?.email || 'counselor')} from Counselor Directory" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.08);">
+            <i class="bx bx-trash"></i>
+          </button>
+          </div>
         </td>
       </tr>
     `;
@@ -5099,6 +5104,26 @@ window.toggleCounselorStatus = async function(id, newStatus) {
     console.error('Counselor status update failed:', err);
     showToast(err.message || 'Failed to update counselor status.', 'error');
   }
+};
+
+window.removeCounselorFromDirectory = async function(id) {
+  const counselor = (state.counselors || []).find(c => c.id === id);
+  const email = counselor?.user?.email || 'this counselor';
+  const ok = await confirmDialog({
+    title: 'Remove counselor?',
+    message: `Remove ${email} from the Counselor Directory? They can no longer sign in, their upcoming sessions are cancelled and those students are emailed. Past session history is kept without their name. You can invite this email again later.`,
+    confirmText: 'Remove',
+    danger: true,
+    icon: 'bx-trash'
+  });
+  if (!ok) return;
+  try {
+    const res = await apiRequest(`/v1/admin/counselors/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    showToast(res?.data?.message || 'Counselor removed.', 'success', 5000);
+  } catch (err) {
+    showToast(err.status === 404 ? 'Already removed. The list has been refreshed.' : (err.message || 'Could not remove this counselor.'), err.status === 404 ? 'info' : 'error', 6000);
+  }
+  fetchAdminCounselors();
 };
 
 // Toggle Invite Counselor Card Form
@@ -5192,6 +5217,12 @@ function showCustomAlert(title, message, setupUrl = null) {
 
   titleEl.textContent = title;
   msgEl.textContent = message;
+  const iconEl = document.getElementById('custom-alert-icon');
+  if (iconEl) {
+    const warn = /could not|failed|not be sent/i.test(message);
+    iconEl.className = `app-dialog-icon ${warn ? 'danger' : ''}`;
+    iconEl.innerHTML = `<i class="bx ${warn ? 'bx-error' : 'bx-check-circle'}"></i>`;
+  }
 
   if (setupUrl) {
     linkBox.classList.remove('hidden');
@@ -5205,6 +5236,7 @@ function showCustomAlert(title, message, setupUrl = null) {
   }
 
   modal.classList.remove('hidden');
+  document.getElementById('btn-custom-alert-ok')?.focus();
 }
 
 function closeCustomAlertModal() {
