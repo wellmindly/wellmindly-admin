@@ -23,7 +23,8 @@ npm run preview
 - `index.html` (~2300 lines): the whole UI. Login screen, sidebar, 13 `#tab-*` panes (overview, students, quizzes, moderation, counselors, counselor-mgmt, master-calendar, dual-feedback, university, contacts, feedback, access-control, policies) and all static modals (`#modal-*`, `.modal-wrapper`). Handlers are inline `onclick="..."`, so a strict CSP is not possible until they are removed.
 - `src/main.js` (~6300 lines): everything else. `state` object; `switchTab(name)` (also `window.switchTab`); `apiRequest / apiFetch / apiPost / apiAction` (bearer token, base `VITE_API_URL`); Chart.js charts (call `destroyAllCharts` before redraw); `downloadCSV` (neutralises leading `= + - @`); `showToast`, `showAppDialog`/`confirmDialog` (use these, never `alert`/`confirm`); `escapeHtml`.
 - `src/analytics.js`: consent-gated GA only. Clarity is deliberately disabled here (student records). Event/param allow-lists are enforced.
-- `src/style.css` (~2900 lines), `src/counter.js` and `src/assets/*` are Vite-template leftovers (unused).
+- `src/style.css` holds all styles (linked from `index.html`). `src/counter.js` and `src/assets/*` are Vite-template leftovers (unused).
+- The Policy Guide tab (`#tab-policies`) lists every policy and consent shown to users, with links to the live text. Each claim was checked against the code; when a policy, consent screen or rule changes in another repo, update its card and the "Checked against the apps" date.
 
 ## Rules for editing main.js
 - Any server-supplied value that goes into an `innerHTML` template must go through `escapeHtml()`. For values passed as JS arguments inside `onclick="..."`, use `escapeHtml(JSON.stringify(v))` (see the moderation rows). Prefer `textContent` for modals and toasts.
@@ -41,7 +42,7 @@ A merge to `main` is a production deploy; there is no PR check workflow, so run 
 
 ## Gotchas
 - Auth: password login to `/auth/login` with role ADMIN; JWT (7 days) in `localStorage['admin_token']`; role checked client-side from the token payload (ADMIN, SUPER_ADMIN). Any 401 from `apiRequest` signs out and shows "Your session expired, please sign in again." on the login screen; a 403 stays an error toast.
-- Several admin workflows are browser-local only: partnership stages and notes, counselor stages, general-contact status, and the moderation audit log live in `localStorage` (`wellmindly_*` keys). They are not shared between admins or devices and are lost when storage is cleared. "Counselor" and "Crisis" escalation buttons only write that local log; they notify nobody.
+- Several admin workflows are browser-local only: partnership stages and notes, counselor stages, general-contact status, and the moderation audit log live in `localStorage` (`wellmindly_*` keys). They are not shared between admins or devices and are lost when storage is cleared. The "Counselor" and "Crisis" escalation buttons call `POST /admin/talk/:id/escalate`, which records the escalation on the server and emails `CONTACT_NOTIFY_TO` (post id only, no text or author).
 - Master calendar falls back to a guessed Jitsi room when a session has no `meetingLink`; real links come from the backend.
 - Seed/demo data (counselor bios) contains words that are banned in product copy (journey, wellness, mental health, resilience, transform, empower). Do not add more in UI strings. Do not claim FERPA or HIPAA compliance anywhere without owner confirmation.
 - Port 5177 is fixed; the backend allows `https://*.wellmindly.com` and `http://localhost:<any>` origins only (use `localhost`, not `127.0.0.1`, or CORS fails).
