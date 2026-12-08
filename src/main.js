@@ -957,7 +957,7 @@ const TAB_TITLES = {
   contacts: { breadcrumb: 'General Contacts', title: 'General Inquiries & Support', subtitle: 'Review and manage student, parent, and institutional contact submissions.' },
   feedback: { breadcrumb: 'Feedback Analytics', title: 'Product & Platform Feedback', subtitle: 'Student reviews, feature sentiment, and clinical experience survey ratings.' },
   'access-control': { breadcrumb: 'Access Control', title: 'Student Access Control', subtitle: 'Manage allowed university domains and bypass student email accounts for human counseling.' },
-  policies: { breadcrumb: 'Policy Guide', title: 'Unified Policy & Governance Guide', subtitle: 'Central operational manual for student privacy, crisis escalation, ethics, and platform regulations.' }
+  policies: { breadcrumb: 'Policy Guide', title: 'Policy Guide', subtitle: 'Every policy and consent users are asked to accept, the gaps still open, and the rules the platform enforces.' }
 };
 
 const SITE_SUFFIX = 'WellMindly Admin';
@@ -6604,26 +6604,45 @@ window.closeAddBypassModal = closeAddBypassModal;
 window.closeDeleteAccessRuleModal = closeDeleteAccessRuleModal;
 
 // =========================================================================
-// Unified Policy & Governance Guide Logic
+// Policy Guide tab
 // =========================================================================
 
 function initPolicyGuide() {
+  const pane = document.getElementById('tab-policies');
+  if (!pane) return;
   const searchInput = document.getElementById('search-policy-guide');
   const filterContainer = document.getElementById('policy-category-filters');
-  const cards = document.querySelectorAll('.policy-item-card');
+  const cards = Array.from(pane.querySelectorAll('.policy-item-card'));
+  const headings = Array.from(pane.querySelectorAll('.pg-section-title'));
+  const empty = document.getElementById('policy-no-results');
+
+  // Header counts come from the cards themselves, so they cannot drift from the page.
+  const countOf = (section) => cards.filter(c => c.dataset.pgSection === section).length;
+  [['pg-count-user', 'user'], ['pg-count-gap', 'gap'], ['pg-count-internal', 'internal']].forEach(([id, section]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(countOf(section));
+  });
 
   let currentCat = 'all';
   let currentQuery = '';
 
   function filterCards() {
+    let shown = 0;
     cards.forEach(card => {
-      const cat = card.getAttribute('data-category');
-      const matchesCat = currentCat === 'all' || cat === currentCat;
-      const text = card.textContent.toLowerCase();
-      const matchesSearch = !currentQuery || text.includes(currentQuery);
-
-      card.style.display = (matchesCat && matchesSearch) ? 'block' : 'none';
+      const audience = (card.dataset.audience || '').split(/\s+/);
+      const matchesCat = currentCat === 'all' || audience.includes(currentCat);
+      const matchesSearch = !currentQuery || card.textContent.toLowerCase().includes(currentQuery);
+      const visible = matchesCat && matchesSearch;
+      card.style.display = visible ? '' : 'none';
+      if (visible) shown++;
     });
+    // Hide a section heading when none of its cards are visible.
+    headings.forEach(h => {
+      const section = h.dataset.pgSection;
+      const any = cards.some(c => c.dataset.pgSection === section && c.style.display !== 'none');
+      h.style.display = any ? '' : 'none';
+    });
+    if (empty) empty.classList.toggle('hidden', shown > 0);
   }
 
   if (searchInput) {
@@ -6639,13 +6658,17 @@ function initPolicyGuide() {
       btn.onclick = () => {
         buttons.forEach(b => {
           b.className = 'btn-secondary small policy-filter-btn';
+          b.setAttribute('aria-pressed', 'false');
         });
         btn.className = 'btn-primary small policy-filter-btn';
+        btn.setAttribute('aria-pressed', 'true');
         currentCat = btn.getAttribute('data-category') || 'all';
         filterCards();
       };
     });
   }
+
+  filterCards();
 }
 
 // =========================================================================

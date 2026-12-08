@@ -3038,3 +3038,49 @@ select[aria-invalid="true"] {
 .invite-counselor-form { padding-bottom: 14px; }
 .invite-counselor-form .form-group { position: relative; }
 .invite-counselor-form .field-error { position: absolute; top: 100%; left: 0; }
+
+/* ========================================================================
+   Policy Guide tab (#tab-policies)
+   ======================================================================== */
+.pg-hero { padding: 24px; margin-bottom: 24px; background: linear-gradient(135deg, rgba(122, 91, 147, 0.15), rgba(5, 149, 157, 0.15)); border: 1px solid rgba(122, 91, 147, 0.3); border-radius: 16px; }
+.pg-hero-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+.pg-hero-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.pg-hero-title h3 { font-size: 19px; font-weight: 700; color: #fff; margin: 0; }
+.pg-hero-icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: rgba(122, 91, 147, 0.25); color: #c084fc; font-size: 22px; }
+.pg-lead { font-size: 13px; color: #94a3b8; line-height: 1.55; max-width: 780px; margin: 0; }
+.pg-print { display: flex; align-items: center; gap: 6px; padding: 10px 16px; font-size: 12.5px; }
+.pg-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.pg-stat { background: rgba(0, 0, 0, 0.25); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.06); }
+.pg-stat-label { font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+.pg-stat-val { font-size: 18px; font-weight: 700; color: #e2e8f0; margin-top: 2px; }
+.pg-amber { color: #fbbf24; }
+.pg-filters { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 24px; }
+.pg-filter-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.pg-filter-buttons .policy-filter-btn { font-size: 11.5px; padding: 7px 12px; }
+#policy-cards-grid { display: flex; flex-direction: column; gap: 16px; }
+.pg-section-title { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 15px; font-weight: 700; color: #e2e8f0; }
+.pg-section-title i { color: #94a3b8; font-size: 18px; }
+.pg-card { padding: 20px 24px; border-left: 4px solid #64748b; font-size: 13px; color: #cbd5e1; line-height: 1.6; }
+.pg-card h4 { margin: 0; font-size: 15.5px; font-weight: 700; color: #fff; }
+.pg-card p { margin: 6px 0 0; }
+.pg-card-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+.pg-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 8px; background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.25); }
+.pg-badge-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+.pg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.pg-chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(56, 189, 248, 0.12); color: #7dd3fc; }
+.pg-chip-dim { background: rgba(148, 163, 184, 0.1); color: #94a3b8; font-weight: 500; }
+.pg-facts { display: grid; grid-template-columns: minmax(150px, 190px) 1fr; gap: 6px 16px; margin: 0; }
+.pg-facts dt { color: #94a3b8; font-weight: 600; font-size: 12px; padding-top: 1px; }
+.pg-facts dd { margin: 0; }
+.pg-facts code, .pg-list code { font-size: 11.5px; color: #e2e8f0; background: rgba(0, 0, 0, 0.3); padding: 1px 5px; border-radius: 4px; word-break: break-word; }
+.pg-list { margin: 10px 0 0 18px; padding: 0; }
+.pg-list li { margin-bottom: 6px; }
+.pg-warn { color: #fbbf24; font-weight: 600; }
+.pg-gap { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.05); }
+.pg-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pg-actions a.btn-secondary { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.pg-empty { padding: 20px; text-align: center; color: #94a3b8; }
+@media (max-width: 640px) {
+  .pg-facts { grid-template-columns: 1fr; }
+  .pg-facts dt { margin-top: 6px; }
+}
