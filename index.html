@@ -1872,8 +1872,8 @@
                   <li><strong>Admins</strong> can open individual student records in this console. Open them only when you need to help that student.</li>
                   <li><strong>Counselors</strong> can open a student's history only if they have had a session or written a note with that student.</li>
                   <li><strong>Universities</strong> see totals only, never for fewer than 10 students, and any remainder that would reveal a smaller group is hidden too.</li>
-                  <li>Admin and university screens never receive raw quiz answers or chat text.</li>
-                  <li>The production database is encrypted at rest and backed up daily, with backups kept for 7 days. All traffic uses HTTPS.</li>
+                  <li>Admin and university screens never receive raw quiz answers or WriteMindly chat text. The admin moderation queue shows the text of reported or flagged TalkMindly notes.</li>
+                  <li>The production database is encrypted at rest and backed up automatically, with backups kept for 7 days (a restore has not been tested yet). Browsers connect to every WellMindly site over HTTPS.</li>
                 </ul>
                 <div class="pg-actions">
                   <button type="button" class="btn-secondary small" onclick="switchTab('students')"><i class="bx bx-user"></i> Student registry</button>
