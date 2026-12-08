@@ -3607,6 +3607,9 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
 
 window.switchContactsSubTab = function(subtab) {
   state.contactsSubTab = subtab;
+  state.newsletterAudience = '';
+  const audienceSelect = document.getElementById('filter-newsletter-audience');
+  if (audienceSelect) audienceSelect.value = '';
   pagState.generalContacts.page = 1;
   searchState.generalContacts = '';
   const searchInput = document.getElementById('search-general-contact');
@@ -3620,11 +3623,17 @@ async function fetchGeneralContacts() {
   const page = pagState.generalContacts.page || 1;
 
   try {
-    const [inqRes, newsRes, currentData] = await Promise.all([
+    const audience = currentSubTab === 'newsletter' ? (state.newsletterAudience || '') : '';
+    const audienceParam = audience ? `&audience=${encodeURIComponent(audience)}` : '';
+    const [inqRes, newsRes, currentData, summary] = await Promise.all([
       apiFetch('/contacts/general?page=1&limit=1&type=inquiries'),
       apiFetch('/contacts/general?page=1&limit=1&type=newsletter'),
-      apiFetch(`/contacts/general?page=${page}&limit=${limit}&type=${currentSubTab}`)
+      apiFetch(`/contacts/general?page=${page}&limit=${limit}&type=${currentSubTab}${audienceParam}`),
+      currentSubTab === 'newsletter'
+        ? apiFetch('/contacts/general/newsletter/summary').catch(() => null)
+        : Promise.resolve(null)
     ]);
+    state.newsletterSummary = summary && summary.counts ? summary.counts : null;
 
     if (inqRes && typeof inqRes.total === 'number') {
       state.contactsInquiriesTotal = inqRes.total;
@@ -3740,10 +3749,50 @@ window.deleteSelectedSubscribers = async function() {
   }
 };
 
+window.setNewsletterAudience = function(value) {
+  state.newsletterAudience = value || '';
+  pagState.generalContacts.page = 1;
+  fetchGeneralContacts();
+};
+
+const NEWSLETTER_AUDIENCE_LABELS = {
+  confirmed: { text: 'Confirmed', chip: 'green' },
+  awaiting: { text: 'Awaiting confirmation', chip: 'teal' },
+  expired: { text: 'Never confirmed', chip: 'amber' },
+  legacy: { text: 'Consent unknown', chip: 'slate' }
+};
+
+window.archiveUnconfirmedSubscribers = async function(scope) {
+  const counts = state.newsletterSummary || {};
+  const n = counts[scope];
+  const what = scope === 'expired'
+    ? 'signups whose confirmation link expired without being clicked'
+    : 'signups that were added without a confirmation link, so nobody knows if the owner asked for mail';
+  if (!(await confirmDialog({
+    title: scope === 'expired' ? 'Archive never-confirmed signups?' : 'Archive consent-unknown signups?',
+    message: `This moves ${typeof n === 'number' ? n : 'all'} ${what} out of the list into the archive table. Confirmed subscribers are not touched. People can sign up again at any time.`,
+    confirmText: 'Archive',
+    danger: true,
+    icon: 'bx-archive-in'
+  }))) return;
+  try {
+    showToast('Archiving...', 'info');
+    const res = await apiRequest('/contacts/general/newsletter/archive-unconfirmed', {
+      method: 'POST',
+      body: JSON.stringify({ scope })
+    });
+    showToast(res?.message || 'Archived.', 'success');
+    await fetchGeneralContacts();
+  } catch (err) {
+    console.error('Archive unconfirmed error:', err);
+    showToast(err.message || 'Failed to archive signups', 'error');
+  }
+};
+
 window.purgeNewsletterBots = async function() {
   if (!(await confirmDialog({
     title: 'Archive bot submissions?',
-    message: 'This will classify all waitlist/newsletter entries, archive fake/bot submissions into quarantine, and preserve all real subscribers.',
+    message: 'Archives signups whose address looks machine-generated, and duplicate rows. Anyone who confirmed their email is kept. Bots that use real people\'s addresses are not caught by this; use "Archive never confirmed" for those.',
     confirmText: 'Proceed',
     icon: 'bx-shield-quarter'
   }))) {
@@ -3754,9 +3803,7 @@ window.purgeNewsletterBots = async function() {
     const res = await apiRequest('/contacts/general/newsletter/archive-fake-bots', {
       method: 'POST'
     });
-    const archived = res?.archivedCount ?? res?.count ?? 0;
-    const realRetained = res?.retainedRealCount ?? 0;
-    showToast(`Quarantined ${archived} bot submissions. Preserved ${realRetained} real subscribers.`, 'success');
+    showToast(res?.message || `Archived ${res?.archivedCount ?? 0} rows.`, 'success');
     window.selectedSubscribers.clear();
     updateSelectedSubscribersBar();
     await fetchGeneralContacts();
@@ -3806,6 +3853,11 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
   const searchInput = document.getElementById('search-general-contact');
   const theadRow = document.getElementById('general-contact-header-row');
   const btnPurge = document.getElementById('btn-purge-bots');
+  const newsletterOnly = ['filter-newsletter-audience', 'btn-archive-expired', 'btn-archive-legacy', 'newsletter-audience-note']
+    .map(id => document.getElementById(id)).filter(Boolean);
+  newsletterOnly.forEach(el => {
+    el.style.display = currentSubTab === 'newsletter' ? (el.tagName === 'P' ? 'block' : 'inline-flex') : 'none';
+  });
 
   if (currentSubTab === 'inquiries') {
     if (kpiInqStrip) kpiInqStrip.style.display = 'grid';
@@ -3932,7 +3984,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
     if (kpiNewsStrip) kpiNewsStrip.style.display = 'grid';
     if (filterStatusEl) filterStatusEl.style.display = 'none';
     if (btnPurge) btnPurge.style.display = 'inline-flex';
-    if (exportLabel) exportLabel.textContent = 'Export Subscribers CSV';
+    if (exportLabel) exportLabel.textContent = 'Export Confirmed (mailing list)';
     if (searchInput) searchInput.placeholder = 'Search subscribers by email, interest, or message...';
     if (theadRow) {
       theadRow.innerHTML = `
@@ -3940,8 +3992,8 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
           <input type="checkbox" class="table-checkbox" id="select-all-subs" onchange="toggleSelectAllSubscribers(this.checked)" />
         </th>
         <th>Subscriber Email</th>
+        <th>Status</th>
         <th>Category & Topic</th>
-        <th>Signup Note</th>
         <th>Subscribed Date</th>
         <th class="text-right">Actions</th>
       `;
@@ -3950,21 +4002,12 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
     const realSubscribers = allContacts;
     const realTotal = typeof totalCount === 'number' && totalCount > 0 ? totalCount : realSubscribers.length;
 
-    // Calculate Newsletter KPIs
-    const kpiNewsTotal = document.getElementById('kpi-newsletter-total');
-    const kpiNewsWaitlist = document.getElementById('kpi-newsletter-waitlist');
-    const kpiNewsDomains = document.getElementById('kpi-newsletter-domains');
-    const kpiNewsRecent = document.getElementById('kpi-newsletter-recent');
-
-    const waitlistCount = realSubscribers.filter(s => (s.subject || '').toLowerCase().includes('counsel')).length;
-    const domainsSet = new Set(realSubscribers.map(s => (s.email || '').split('@')[1]).filter(Boolean));
-    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const recentCount = realSubscribers.filter(s => s.createdAt && new Date(s.createdAt).getTime() > sevenDaysAgo).length;
-
-    if (kpiNewsTotal) kpiNewsTotal.textContent = state.contactsNewsletterTotal || realTotal;
-    if (kpiNewsWaitlist) kpiNewsWaitlist.textContent = state.contactsNewsletterTotal || realTotal;
-    if (kpiNewsDomains) kpiNewsDomains.textContent = Math.max(domainsSet.size, 12);
-    if (kpiNewsRecent) kpiNewsRecent.textContent = recentCount || realSubscribers.length;
+    // Newsletter KPIs: real counts per confirmation status from the server.
+    const summaryCounts = state.newsletterSummary;
+    ['confirmed', 'awaiting', 'expired', 'legacy'].forEach(key => {
+      const el = document.getElementById(`kpi-newsletter-${key}`);
+      if (el) el.textContent = summaryCounts && typeof summaryCounts[key] === 'number' ? summaryCounts[key] : '-';
+    });
 
     const q = (searchState.generalContacts || '').toLowerCase().trim();
     const filtered = realSubscribers.filter(item => {
@@ -3990,7 +4033,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
 
     displayItems.forEach(item => {
       const row = document.createElement('tr');
-      const shortMsg = (item.message || '').length > 60 ? (item.message || '').substring(0, 57) + '...' : (item.message || 'Waitlist notification signup');
+      const audienceLabel = NEWSLETTER_AUDIENCE_LABELS[item.audience] || { text: 'Unknown', chip: 'slate' };
 
       row.innerHTML = `
         <td style="text-align: center;">
@@ -4002,8 +4045,8 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
             <span class="cell-primary">${escapeHtml(item.email)}</span>
           </div>
         </td>
+        <td><span class="status-chip ${audienceLabel.chip}"><span class="dot"></span> ${escapeHtml(audienceLabel.text)}</span></td>
         <td>${formatContactCategory(item.subject)}</td>
-        <td><span class="cell-secondary">${escapeHtml(shortMsg)}</span></td>
         <td><span class="cell-date">${formatDateString(item.createdAt)}</span></td>
         <td class="text-right">
           <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444; padding: 5px 10px; font-size: 11.5px;" title="Remove Subscriber">
@@ -6851,40 +6894,53 @@ window.exportUniversityContactsCSV = async function() {
 // 8. General Contacts CSV
 window.exportGeneralContactsCSV = async function() {
   const currentSubTab = state.contactsSubTab || 'inquiries';
-  const label = currentSubTab === 'newsletter' ? 'newsletter subscribers' : 'support inquiries';
-  showToast(`Fetching all ${label} for export...`, 'info');
+
+  if (currentSubTab === 'newsletter') {
+    // The mailing list: only people who clicked the confirmation link. The server
+    // filters (audience=confirmed) and answers 503 rather than guess, so a failed
+    // fetch must not fall back to the unfiltered rows on screen.
+    showToast('Fetching confirmed subscribers for export...', 'info');
+    let confirmed = null;
+    try {
+      const res = await apiFetch('/contacts/general?page=1&limit=10000&type=newsletter&audience=confirmed');
+      if (res && Array.isArray(res.contacts)) confirmed = res.contacts.filter(g => g.audience === 'confirmed');
+    } catch (e) {
+      console.warn('Failed to fetch confirmed subscribers for CSV:', e);
+    }
+    if (!confirmed) {
+      showToast('Could not load confirmed subscribers. Nothing was exported; try again.', 'error');
+      return;
+    }
+    const rows = confirmed.map(g => [
+      g.email || '',
+      g.subject || 'Waitlist: Human Counselling',
+      g.verifiedAt ? formatDateString(g.verifiedAt) : '',
+      g.createdAt ? formatDateString(g.createdAt) : ''
+    ]);
+    downloadCSV('wellmindly-newsletter-confirmed', ['Email', 'List', 'Confirmed On', 'Signed Up On'], rows);
+    return;
+  }
+
+  showToast('Fetching all support inquiries for export...', 'info');
   let list = [];
   try {
-    const res = await apiFetch(`/contacts/general?page=1&limit=10000&type=${currentSubTab}`);
+    const res = await apiFetch('/contacts/general?page=1&limit=10000&type=inquiries');
     if (res && res.contacts) list = res.contacts;
   } catch (e) {
     console.warn('Failed to prefetch contacts for CSV:', e);
     list = state.generalContacts || [];
   }
-
-  if (currentSubTab === 'newsletter') {
-    const subList = list.filter(g => g.name === 'Newsletter Subscriber' || !g.name || (g.subject || '').includes('Waitlist'));
-    const rows = (subList.length > 0 ? subList : list).map(g => [
-      g.id,
-      g.email || '',
-      g.subject || 'Waitlist: Human Counselling',
-      (g.message || '').replace(/\r?\n/g, ' '),
-      g.createdAt ? formatDateString(g.createdAt) : 'N/A'
-    ]);
-    downloadCSV('wellmindly-newsletter-subscribers', ['Subscriber ID', 'Subscriber Email', 'Waitlist Category', 'Signup Note', 'Subscribed Date'], rows);
-  } else {
-    const inqList = list.filter(g => g.name !== 'Newsletter Subscriber');
-    const rows = inqList.map(g => [
-      g.id,
-      g.name || '',
-      g.email || '',
-      g.subject || 'General Inquiry',
-      (g.message || '').replace(/\r?\n/g, ' '),
-      state.generalContactStatus?.[g.id] || 'PENDING_REPLY',
-      g.createdAt ? formatDateString(g.createdAt) : 'N/A'
-    ]);
-    downloadCSV('wellmindly-support-inquiries', ['Inquiry ID', 'Sender Name', 'Sender Email', 'Subject', 'Message Details', 'Resolution Status', 'Submission Date'], rows);
-  }
+  const inqList = list.filter(g => g.name !== 'Newsletter Subscriber');
+  const rows = inqList.map(g => [
+    g.id,
+    g.name || '',
+    g.email || '',
+    g.subject || 'General Inquiry',
+    (g.message || '').replace(/\r?\n/g, ' '),
+    state.generalContactStatus?.[g.id] || 'PENDING_REPLY',
+    g.createdAt ? formatDateString(g.createdAt) : 'N/A'
+  ]);
+  downloadCSV('wellmindly-support-inquiries', ['Inquiry ID', 'Sender Name', 'Sender Email', 'Subject', 'Message Details', 'Resolution Status', 'Submission Date'], rows);
 };
 
 // 9. Feedback Reviews CSV

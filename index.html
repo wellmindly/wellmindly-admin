@@ -920,54 +920,72 @@
               </div>
             </div>
 
-            <!-- Newsletter Subscribers KPI Strip -->
-            <div id="kpi-strip-newsletter" class="kpi-grid" style="margin-bottom: 20px; display: none;">
+            <!-- Newsletter Subscribers KPI Strip: who may be emailed (counts from /contacts/general/newsletter/summary) -->
+            <div id="kpi-strip-newsletter" class="kpi-grid" style="margin-bottom: 12px; display: none;">
               <div class="kpi-card glow-card">
-                <div class="kpi-icon icon-teal"><i class="bx bx-news"></i></div>
+                <div class="kpi-icon icon-teal"><i class="bx bx-mail-send"></i></div>
                 <div class="kpi-data">
-                  <h3>Total Subscribers</h3>
-                  <p class="kpi-value" id="kpi-newsletter-total">0</p>
-                  <p class="kpi-meta text-secondary">Newsletter & waitlist audience</p>
+                  <h3>Confirmed</h3>
+                  <p class="kpi-value" id="kpi-newsletter-confirmed">-</p>
+                  <p class="kpi-meta text-secondary">Clicked the confirmation link. Your mailing list.</p>
                 </div>
               </div>
               <div class="kpi-card glow-card">
-                <div class="kpi-icon icon-blue"><i class="bx bx-user-check"></i></div>
+                <div class="kpi-icon icon-blue"><i class="bx bx-time-five"></i></div>
                 <div class="kpi-data">
-                  <h3>Counselling Waitlist</h3>
-                  <p class="kpi-value text-sky" id="kpi-newsletter-waitlist">0</p>
-                  <p class="kpi-meta text-secondary">Students awaiting coaching</p>
-                </div>
-              </div>
-              <div class="kpi-card glow-card">
-                <div class="kpi-icon icon-plum"><i class="bx bx-globe"></i></div>
-                <div class="kpi-data">
-                  <h3>Unique Domains</h3>
-                  <p class="kpi-value" id="kpi-newsletter-domains">0</p>
-                  <p class="kpi-meta text-secondary">Campus & provider domains</p>
+                  <h3>Awaiting confirmation</h3>
+                  <p class="kpi-value text-sky" id="kpi-newsletter-awaiting">-</p>
+                  <p class="kpi-meta text-secondary">Link sent in the last 24 hours</p>
                 </div>
               </div>
               <div class="kpi-card glow-card border-warning">
-                <div class="kpi-icon icon-warning"><i class="bx bx-calendar-star"></i></div>
+                <div class="kpi-icon icon-warning"><i class="bx bx-error"></i></div>
                 <div class="kpi-data">
-                  <h3>Recent Signups</h3>
-                  <p class="kpi-value text-amber" id="kpi-newsletter-recent">0</p>
-                  <p class="kpi-meta text-secondary">Latest batch additions</p>
+                  <h3>Never confirmed</h3>
+                  <p class="kpi-value text-amber" id="kpi-newsletter-expired">-</p>
+                  <p class="kpi-meta text-secondary">Link expired unclicked. Mostly bots using real people's addresses.</p>
+                </div>
+              </div>
+              <div class="kpi-card glow-card">
+                <div class="kpi-icon icon-plum"><i class="bx bx-help-circle"></i></div>
+                <div class="kpi-data">
+                  <h3>Consent unknown</h3>
+                  <p class="kpi-value" id="kpi-newsletter-legacy">-</p>
+                  <p class="kpi-meta text-secondary">Added without a confirmation link (older signups)</p>
                 </div>
               </div>
             </div>
+            <p id="newsletter-audience-note" class="text-secondary" style="display: none; margin: 0 0 16px; font-size: 12.5px;">
+              Only email <strong>Confirmed</strong> subscribers. Sending to the other groups reaches people who never asked for mail and hurts delivery for everyone.
+            </p>
 
-            <div class="filter-bar glass-card" style="display: flex; gap: 14px; align-items: center;">
-              <div class="search-box" style="flex: 1;">
+            <div class="filter-bar glass-card" style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+              <div class="search-box" style="flex: 1 1 260px; min-width: 260px;">
                 <i class="bx bx-search"></i>
                 <input type="text" id="search-general-contact" placeholder="Search inquiries by sender name, email, subject, or message content..." />
               </div>
-              <div class="filter-group" style="margin: 0; display: flex; gap: 8px;">
+              <div class="filter-group" style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px;">
                 <select id="filter-general-contact-status" class="form-select" style="padding: 10px 14px; font-size: 13px;">
                   <option value="">All Inquiries</option>
                   <option value="PENDING_REPLY">🟡 Pending Reply</option>
                   <option value="RESOLVED">🟢 Resolved</option>
                   <option value="ESCALATED">🔴 Escalated / Urgent</option>
                 </select>
+                <select id="filter-newsletter-audience" class="form-select" style="display: none; padding: 10px 14px; font-size: 13px;" aria-label="Filter subscribers by confirmation status" onchange="setNewsletterAudience(this.value)">
+                  <option value="">All signups</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="awaiting">Awaiting confirmation</option>
+                  <option value="expired">Never confirmed</option>
+                  <option value="legacy">Consent unknown</option>
+                </select>
+                <button type="button" class="btn-secondary" id="btn-archive-expired" onclick="archiveUnconfirmedSubscribers('expired')" style="display: none; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; white-space: nowrap;">
+                  <i class="bx bx-archive-in"></i>
+                  <span>Archive never confirmed</span>
+                </button>
+                <button type="button" class="btn-secondary" id="btn-archive-legacy" onclick="archiveUnconfirmedSubscribers('legacy')" style="display: none; background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.3); color: #cbd5e1; white-space: nowrap;">
+                  <i class="bx bx-archive-in"></i>
+                  <span>Archive consent unknown</span>
+                </button>
                 <button type="button" class="btn-secondary" id="btn-purge-bots" onclick="purgeNewsletterBots()" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #f87171; white-space: nowrap;">
                   <i class="bx bx-shield-quarter"></i>
                   <span>Archive Bot Signups</span>
