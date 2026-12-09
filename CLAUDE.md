@@ -7,7 +7,7 @@ This console shows individual student records to admins. Treat every change with
 
 ## Stack
 Vite 8, vanilla JavaScript (ES modules, no framework, no TypeScript), Chart.js 4.6.1 (npm, all registerables bundled), boxicons 2.1.4 (npm, CSS font),
-Google Fonts (Inter, Outfit) loaded from fonts.googleapis.com. No lint, no tests, no typecheck.
+Google Fonts (Inter, Outfit) loaded from fonts.googleapis.com. No lint, no typecheck. Browser tests live in `e2e-ci/` (Playwright, API mocked, never touches a backend): `npm run build` then `npm run e2e:ci`.
 
 ## Commands
 ```bash

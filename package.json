@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "e2e:ci": "playwright test -c playwright.ci.config.ts",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
     "gh-pages": "^6.3.0",
     "vite": "^8.0.12"
   },
