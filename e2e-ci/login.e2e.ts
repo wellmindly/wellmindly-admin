@@ -40,12 +40,9 @@ test.describe("login screen with the consent banner showing", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  // APP BUG (not fixed here): on a 1280x720 laptop screen the first-visit consent
-  // banner (#wm-consent-banner, fixed, 820px wide) sits over the lower half of the
-  // Sign In button and the login page cannot scroll past it, so the button cannot
-  // be clicked until the banner is answered. Fix in the app (reserve space for the
-  // banner on the login screen, as the counselor portal does), then remove .fixme.
-  test.fixme("Sign In is not covered by the consent banner at 1280x720", async ({ page }) => {
+  // Regression test: on a 1280x720 laptop screen the first-visit consent banner
+  // used to cover the lower half of Sign In (fixed in admin#21 by reserving space).
+  test("Sign In is not covered by the consent banner at 1280x720", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Cookie and Privacy Choices" })).toBeVisible();
