@@ -468,6 +468,24 @@ export function initConsentUI() {
   const existingConsent = getConsent();
   const isDecided = Boolean(existingConsent);
 
+  // Reserve room under the login screen for the fixed banner (see .auth-wrapper), so Sign In is never covered.
+  let bannerObserver = null;
+  function reserveBannerSpace() {
+    if (bannerObserver) { bannerObserver.disconnect(); bannerObserver = null; }
+    const root = document.documentElement;
+    const banner = document.getElementById('wm-consent-banner');
+    if (!banner) { root.style.removeProperty('--wm-consent-h'); return; }
+    const apply = () => {
+      const r = banner.getBoundingClientRect();
+      root.style.setProperty('--wm-consent-h', `${Math.ceil(r.height + 20 + 16)}px`);
+    };
+    apply();
+    if (typeof ResizeObserver !== 'undefined') {
+      bannerObserver = new ResizeObserver(apply);
+      bannerObserver.observe(banner);
+    }
+  }
+
   function render(showBanner, showModal) {
     const current = getConsent();
     const analyticsChecked = current ? current.categories.analytics : false;
@@ -557,6 +575,8 @@ export function initConsentUI() {
         </div>
       ` : ''}
     `;
+
+    reserveBannerSpace();
 
     // Wire up listeners
     const btnAccept = document.getElementById('wm-btn-accept');

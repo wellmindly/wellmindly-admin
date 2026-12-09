@@ -152,15 +152,23 @@ body {
 .auth-wrapper {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  /* The card centres itself with margin:auto so a short screen scrolls instead of clipping the top. */
+  box-sizing: border-box;
+  /* --wm-consent-h is set by analytics.js while the consent banner is showing, so Sign In can scroll clear of it. */
+  padding-bottom: var(--wm-consent-h, 0px);
   background: 
     radial-gradient(circle at 15% 20%, rgba(12, 43, 37, 0.4) 0%, transparent 45%),
     radial-gradient(circle at 85% 80%, rgba(122, 91, 147, 0.25) 0%, transparent 50%),
     radial-gradient(circle at 50% 50%, hsl(222, 35%, 10%) 0%, hsl(var(--bg-dark)) 100%);
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.auth-wrapper > .glass-auth-card {
+  margin: auto;
 }
 
 .auth-ambient-glow {
