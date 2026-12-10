@@ -277,7 +277,7 @@ function showAppDialog({
   danger = false,
   icon,
   details = null, // [[label, value], ...] shown as a read-only list under the message
-  input = null // { label, placeholder, required, multiline, maxLength }
+  input = null // { label, placeholder, required, multiline, maxLength, minLength, errorText, value }
 } = {}) {
   return new Promise((resolve) => {
     const previouslyFocused = document.activeElement;
@@ -286,17 +286,19 @@ function showAppDialog({
     wrapper.style.zIndex = '10000';
     wrapper.setAttribute('role', 'dialog');
     wrapper.setAttribute('aria-modal', 'true');
+    const uid = 'dlg' + Math.random().toString(36).slice(2, 8);
+    wrapper.setAttribute('aria-labelledby', `${uid}-title`);
     wrapper.innerHTML = `
       <div class="modal-card width-sm" style="max-width: 440px; text-align: center;">
         <div class="modal-body" style="padding: 28px 26px;">
           <div class="app-dialog-icon ${danger ? 'danger' : ''}"><i class="bx"></i></div>
-          <h3 class="app-dialog-title"></h3>
+          <h3 class="app-dialog-title" ></h3>
           <p class="app-dialog-message"></p>
           <dl class="app-dialog-details hidden" style="text-align: left; margin: 0 0 16px; padding: 12px 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; font-size: 12.5px; max-height: 40vh; overflow-y: auto;"></dl>
           <div class="app-dialog-input hidden">
             <label class="app-dialog-label"></label>
             <textarea rows="3"></textarea>
-            <span class="app-dialog-error hidden">This field is required.</span>
+            <span class="app-dialog-error hidden" aria-live="polite">This field is required.</span>
           </div>
           <div class="app-dialog-actions">
             <button type="button" class="btn-secondary app-dialog-cancel"></button>
@@ -305,6 +307,7 @@ function showAppDialog({
         </div>
       </div>
     `;
+    wrapper.querySelector('.app-dialog-title').id = `${uid}-title`;
     wrapper.querySelector('.app-dialog-icon i').classList.add(icon || (danger ? 'bx-error' : 'bx-help-circle'));
     wrapper.querySelector('.app-dialog-title').textContent = title;
     wrapper.querySelector('.app-dialog-message').textContent = message;
@@ -331,11 +334,18 @@ function showAppDialog({
     if (input) {
       const box = wrapper.querySelector('.app-dialog-input');
       box.classList.remove('hidden');
-      wrapper.querySelector('.app-dialog-label').textContent = input.label || '';
+      const labelEl = wrapper.querySelector('.app-dialog-label');
+      labelEl.textContent = input.label || '';
       field = box.querySelector('textarea');
+      labelEl.htmlFor = `${uid}-field`;
+      field.id = `${uid}-field`;
+      field.setAttribute('aria-describedby', `${uid}-err`);
+      wrapper.querySelector('.app-dialog-error').id = `${uid}-err`;
       field.placeholder = input.placeholder || '';
       if (!input.multiline) field.rows = 2;
       if (input.maxLength) field.maxLength = input.maxLength;
+      if (input.errorText) wrapper.querySelector('.app-dialog-error').textContent = input.errorText;
+      if (input.value) field.value = String(input.value).slice(0, input.maxLength || 5000);
     }
 
     const close = (result) => {
@@ -347,7 +357,7 @@ function showAppDialog({
     const submit = () => {
       if (!field) return close(true);
       const value = field.value.trim();
-      if (input.required && !value) {
+      if ((input.required && !value) || (input.minLength && value.length < input.minLength)) {
         wrapper.querySelector('.app-dialog-error').classList.remove('hidden');
         field.focus();
         return;
@@ -1152,6 +1162,7 @@ async function apiRequest(endpoint, options = {}) {
     const data = await response.json().catch(() => ({}));
     const httpError = new Error(data.error?.message || data.error || data.message || `HTTP error! Status: ${response.status}`);
     httpError.status = response.status;
+    httpError.code = data.code || (data.error && data.error.code) || null;
     throw httpError;
   }
 
@@ -1233,7 +1244,7 @@ async function loadOverviewData() {
     general: null
   };
   if (todaySessions && Array.isArray(todaySessions.data)) {
-    const live = todaySessions.data.filter(x => !String(x.status || '').startsWith('CANCELLED'));
+    const live = todaySessions.data.filter(x => !String(x.status || '').startsWith('CANCELLED') && x.status !== 'EXPIRED');
     const now = Date.now();
     today.sessions = {
       total: live.length,
@@ -4872,42 +4883,110 @@ function renderFlaggedQueue() {
 }
 
 // Moderation Action: Approve / Reject Content
+const OUTREACH_NOTE_MIN = 10;
+const OUTREACH_NOTE_MAX = 1000;
+
+// Approving a post flagged for crisis needs a note of the outreach done. Resolves to the
+// trimmed note, or null if the admin cancelled. `draft` and `error` re-open the prompt
+// with what was typed and why the last attempt failed.
+function askOutreachNote(authorNick, { draft = '', error = '' } = {}) {
+  return promptDialog({
+    title: `Approve crisis-flagged post from "${authorNick || 'Anonymous Peer'}"`,
+    message: error
+      ? `Not approved: ${error} Your note is kept below.`
+      : 'This post was flagged for crisis language. Before it goes back on the wall, record what outreach was done. The note is stored in the audit log.',
+    confirmText: 'Approve with note',
+    icon: 'bx-error-alt',
+    input: {
+      label: 'What outreach was done?',
+      placeholder: 'For example: counselor team contacted the student by email on Dec 10.',
+      required: true,
+      multiline: true,
+      minLength: OUTREACH_NOTE_MIN,
+      maxLength: OUTREACH_NOTE_MAX,
+      value: draft,
+      errorText: `Write at least ${OUTREACH_NOTE_MIN} characters about the outreach.`
+    }
+  });
+}
+
 const resolvingItems = new Set();
 window.resolveModeration = async function(type, itemId, action, contentExcerpt = '') {
-  // Ignore a second click while the first is in flight.
+  // One resolution per item at a time: a second click cannot open another dialog or send a duplicate.
   if (resolvingItems.has(itemId)) return;
   resolvingItems.add(itemId);
   try {
-    const res = await apiPost(`/admin/talk/flagged/${type}/${itemId}/resolve`, { action: String(action).toUpperCase() });
-    if (res && res.success) {
-      // Append to local audit history log
-      const auditEntry = {
-        id: 'aud_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-        itemType: type.toUpperCase(),
-        contentExcerpt: (contentExcerpt || 'Flagged peer contribution').slice(0, 80) + '...',
-        action: action === 'approve' ? 'Approved (Restored)' : 'Rejected (Muted)',
-        note: action === 'approve' ? 'Content verified safe by moderator.' : 'Content violates community support standards.',
-        resolvedAt: new Date().toISOString()
-      };
+    const list = (state.flaggedData && (type === 'note' ? state.flaggedData.notes : state.flaggedData.replies)) || [];
+    const item = list.find(i => i.id === itemId) || {};
+    const approving = String(action).toLowerCase() === 'approve';
 
-      state.moderationAuditLog.unshift(auditEntry);
-      if (state.moderationAuditLog.length > 50) state.moderationAuditLog.pop();
-      localStorage.setItem('wellmindly_moderation_audit_log', JSON.stringify(state.moderationAuditLog));
-
-      showToast(`Flag resolved: Content ${action === 'approve' ? 'approved' : 'rejected'}.`, 'success');
-      // Drop the row now so the next item is in reach; the refetch below confirms it.
-      if (state.flaggedData) {
-        const key = type === 'note' ? 'notes' : 'replies';
-        state.flaggedData[key] = (state.flaggedData[key] || []).filter(i => i.id !== itemId);
-        renderFlaggedQueue();
-      }
-      fetchTalkModerationData();
-    } else {
-      showToast('Failed to resolve moderation item.', 'error');
+    let outreachNote = null;
+    let lastError = '';
+    if (approving && isCrisisLike(item)) {
+      outreachNote = await askOutreachNote(item.nickname);
+      if (outreachNote === null) return; // cancelled
     }
-  } catch (err) {
-    console.error('Resolve moderation error:', err);
-    showToast('Error updating moderation status.', 'error');
+
+    for (;;) {
+      let res = null;
+      let failure = null;
+      try {
+        const body = { action: String(action).toUpperCase() };
+        if (outreachNote) body.outreachNote = outreachNote;
+        res = await apiRequest(`/admin/talk/flagged/${type}/${itemId}/resolve`, { method: 'POST', body: JSON.stringify(body) });
+      } catch (err) {
+        console.error('Resolve moderation error:', err);
+        failure = err;
+      }
+      if (res && res.success) {
+        // Append to local audit history log
+        const auditEntry = {
+          id: 'aud_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+          itemType: type.toUpperCase(),
+          contentExcerpt: (contentExcerpt || 'Flagged peer contribution').slice(0, 80) + '...',
+          action: action === 'approve' ? 'Approved (Restored)' : 'Rejected (Muted)',
+          note: action === 'approve' ? 'Content verified safe by moderator.' : 'Content violates community support standards.',
+          resolvedAt: new Date().toISOString()
+        };
+        state.moderationAuditLog.unshift(auditEntry);
+        if (state.moderationAuditLog.length > 50) state.moderationAuditLog.pop();
+        localStorage.setItem('wellmindly_moderation_audit_log', JSON.stringify(state.moderationAuditLog));
+
+        showToast(`Flag resolved: Content ${action === 'approve' ? 'approved' : 'rejected'}.`, 'success');
+        // Drop the row now so the next item is in reach; the refetch below confirms it.
+        if (state.flaggedData) {
+          const key = type === 'note' ? 'notes' : 'replies';
+          state.flaggedData[key] = (state.flaggedData[key] || []).filter(i => i.id !== itemId);
+          renderFlaggedQueue();
+        }
+        fetchTalkModerationData();
+        return;
+      }
+
+      const message = failure
+        ? ((failure.status === 409 || failure.code === 'AUTHOR_DELETED')
+          ? 'The author deleted this post, so it cannot be approved. Reject it to clear it from the queue.'
+          : (failure.message || 'unknown error'))
+        : 'The server did not confirm the change.';
+      if (failure && (failure.status === 409 || failure.code === 'AUTHOR_DELETED')) {
+        showToast(message, 'error', 8000);
+        fetchTalkModerationData();
+        return;
+      }
+      // Anything else that is not a success: if a note is involved (typed, or the server asks for one),
+      // keep it and re-open the prompt with the error. Otherwise just report.
+      const wantsNote = Boolean(outreachNote) || (failure && failure.code === 'OUTREACH_NOTE_REQUIRED');
+      if (!approving || !wantsNote) {
+        showToast(failure ? `Error updating moderation status: ${message}` : 'Failed to resolve moderation item.', 'error');
+        return;
+      }
+      lastError = failure && failure.code === 'OUTREACH_NOTE_REQUIRED' && !outreachNote ? '' : message;
+      outreachNote = await askOutreachNote(item.nickname, { draft: outreachNote || '', error: lastError });
+      if (outreachNote === null) {
+        if (lastError) showToast(`Not approved: ${lastError}`, 'error', 8000);
+        return;
+      }
+    }
   } finally {
     resolvingItems.delete(itemId);
   }

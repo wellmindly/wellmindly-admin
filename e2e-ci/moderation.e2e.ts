@@ -37,6 +37,12 @@ function mockQueue(api: ApiMock, flagged: unknown = { flaggedNotes: [NOTE], flag
     .json("GET", "/admin/talk/flagged", flagged);
 }
 
+/** Crisis-flagged approvals ask for an outreach note first; fill it in and confirm. */
+async function confirmOutreachNote(page: Page, text = "Counselor team emailed the student today.") {
+  await page.locator(".app-dialog-input textarea, .app-dialog-input input").first().fill(text);
+  await page.getByRole("button", { name: "Approve with note" }).click();
+}
+
 async function openModeration(page: Page) {
   await page.goto("/");
   await openTab(page, "moderation");
@@ -79,8 +85,9 @@ for (const vp of [
       // Clickable for real (Playwright refuses a click another element would catch).
       api.json("POST", "/admin/talk/flagged/note/note-1/resolve", { success: true });
       await rows.nth(0).getByRole("button", { name: "Approve" }).click();
+      await confirmOutreachNote(page);
       await expect.poll(() => api.count("POST", "/admin/talk/flagged/note/note-1/resolve")).toBe(1);
-      expect(api.lastBody("POST", "/admin/talk/flagged/note/note-1/resolve")).toEqual({ action: "APPROVE" });
+      expect(api.lastBody("POST", "/admin/talk/flagged/note/note-1/resolve")).toEqual({ action: "APPROVE", outreachNote: "Counselor team emailed the student today." });
 
       api.json("POST", "/admin/talk/flagged/reply/reply-1/resolve", { success: true });
       await rows.filter({ hasText: "KindFox" }).getByRole("button", { name: "Reject" }).click();
@@ -154,6 +161,100 @@ test.describe("triage order, recall first", () => {
     await expect(rows.nth(3)).toContainText("OldReport");
     await expect(rows.nth(4)).toContainText("BadDate");
     expect(pageErrors).toEqual([]);
+test.describe("approving a crisis-flagged post", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const path = "/admin/talk/flagged/note/note-1/resolve";
+  const NOTE_TEXT = "Counselor team emailed the student today.";
+
+  test("asks for an outreach note (min 10 chars), sends it, and never asks for non-crisis posts", async ({ page, api, signIn, pageErrors }) => {
+    mockQueue(api, { flaggedNotes: [NOTE, { ...NOTE, id: "note-2", nickname: "Plain", isCrisis: false, moderationReason: "Reported", createdAt: "2026-12-02T10:00:00.000Z" }], flaggedReplies: [] });
+    api.json("POST", path, { success: true });
+    api.json("POST", "/admin/talk/flagged/note/note-2/resolve", { success: true });
+    await signIn();
+    await openModeration(page);
+
+    // Non-crisis: no dialog, no outreachNote.
+    await page.locator("#flagged-content-list > tr", { hasText: "Plain" }).getByRole("button", { name: "Approve" }).click();
+    await expect.poll(() => api.count("POST", "/admin/talk/flagged/note/note-2/resolve")).toBe(1);
+    expect(api.lastBody("POST", "/admin/talk/flagged/note/note-2/resolve")).toEqual({ action: "APPROVE" });
+
+    // Crisis: dialog first; too short is refused; Cancel sends nothing.
+    const row = page.locator("#flagged-content-list > tr", { hasText: "QuietOwl" });
+    await row.getByRole("button", { name: "Approve" }).click();
+    const dialog = page.getByText("What outreach was done?");
+    await expect(dialog).toBeVisible();
+    expect(api.count("POST", path)).toBe(0);
+    await page.locator(".app-dialog-input textarea, .app-dialog-input input").first().fill("too short");
+    await page.getByRole("button", { name: "Approve with note" }).click();
+    await expect(page.getByText("Write at least 10 characters")).toBeVisible();
+    expect(api.count("POST", path)).toBe(0);
+    await page.locator(".app-dialog-input textarea, .app-dialog-input input").first().fill(NOTE_TEXT);
+    await page.getByRole("button", { name: "Approve with note" }).click();
+    await expect.poll(() => api.count("POST", path)).toBe(1);
+    expect(api.lastBody("POST", path)).toEqual({ action: "APPROVE", outreachNote: NOTE_TEXT });
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("a server that wants a note we did not ask for gets one; AUTHOR_DELETED is explained", async ({ page, api, signIn }) => {
+    // Flag that only the server recognises as crisis.
+    mockQueue(api, { flaggedNotes: [{ ...NOTE, isCrisis: false, moderationReason: "Reported" }], flaggedReplies: [] });
+    api.on("POST", path, (route) => {
+      const body = route.request().postDataJSON() as { outreachNote?: string };
+      if (!body.outreachNote) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Add an outreach note.", code: "OUTREACH_NOTE_REQUIRED" }) });
+      return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "The author deleted this post.", code: "AUTHOR_DELETED" }) });
+    });
+    await signIn();
+    await openModeration(page);
+    await page.locator("#flagged-content-list > tr").first().getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByText("What outreach was done?")).toBeVisible();
+    await page.locator(".app-dialog-input textarea, .app-dialog-input input").first().fill(NOTE_TEXT);
+    await page.getByRole("button", { name: "Approve with note" }).click();
+    await expect(page.getByText("The author deleted this post, so it cannot be approved")).toBeVisible();
+    expect(api.count("POST", path)).toBe(2);
+  });
+});
+
+test.describe("outreach note is never lost", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const path = "/admin/talk/flagged/note/note-1/resolve";
+  const TEXT = "Counselor team emailed the student today.";
+  const field = (page: Page) => page.locator(".app-dialog-input textarea").first();
+
+  test("a failed approve re-opens the prompt with the typed note and the error; a retry then succeeds", async ({ page, api, signIn }) => {
+    mockQueue(api);
+    let calls = 0;
+    api.on("POST", path, (route) => {
+      calls++;
+      if (calls === 1) return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Database unavailable" }) });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true }) });
+    });
+    await signIn();
+    await openModeration(page);
+    await page.locator("#flagged-content-list > tr", { hasText: "QuietOwl" }).getByRole("button", { name: "Approve" }).click();
+    await field(page).fill(TEXT);
+    await page.getByRole("button", { name: "Approve with note" }).click();
+
+    await expect(page.getByText("Database unavailable")).toBeVisible();
+    await expect(field(page)).toHaveValue(TEXT);
+    // Accessible: the textarea has its label, the dialog is named.
+    await expect(page.getByRole("dialog", { name: /Approve crisis-flagged post/ })).toBeVisible();
+    await expect(field(page)).toHaveAccessibleName("What outreach was done?");
+    await page.getByRole("button", { name: "Approve with note" }).click();
+    await expect.poll(() => api.count("POST", path)).toBe(2);
+    expect(api.lastBody("POST", path)).toEqual({ action: "APPROVE", outreachNote: TEXT });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("a double click on Approve opens one dialog and sends one request", async ({ page, api, signIn }) => {
+    mockQueue(api);
+    api.json("POST", path, { success: true });
+    await signIn();
+    await openModeration(page);
+    await page.locator("#flagged-content-list > tr", { hasText: "QuietOwl" }).getByRole("button", { name: "Approve" }).dblclick({ force: true });
+    await expect(page.locator(".app-dialog-input")).toHaveCount(1);
+    await field(page).fill(TEXT);
+    await page.getByRole("button", { name: "Approve with note" }).click();
+    await expect.poll(() => api.count("POST", path)).toBe(1);
   });
 });
 
@@ -293,6 +394,9 @@ test.describe("server text is rendered as text", () => {
 
     // Using the buttons with those values must not run them either.
     await list.locator("> tr").nth(0).getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByText("What outreach was done?")).toBeVisible();
+    await expect(page.locator("img[src='x']")).toHaveCount(0);
+    await confirmOutreachNote(page);
     await expect.poll(() => api.count("POST", "/admin/talk/flagged/note/note-evil/resolve")).toBe(1);
     await list.locator("> tr").nth(1).getByRole("button", { name: "Escalate: Counselor" }).hover();
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
