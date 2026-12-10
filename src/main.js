@@ -4674,6 +4674,16 @@ function renderAdminRoomsList(rooms) {
   `).join('');
 }
 
+// "waiting 3h" for the moderation queue; empty-safe when the date is missing.
+function waitingLabel(iso) {
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return 'new';
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return `waiting ${Math.max(m, 1)}m`;
+  const h = Math.floor(m / 60);
+  return h < 48 ? `waiting ${h}h` : `waiting ${Math.floor(h / 24)}d`;
+}
+
 function renderFlaggedQueue() {
   const container = document.getElementById('flagged-content-list');
   const emptyState = document.getElementById('flagged-empty-state');
@@ -4713,8 +4723,11 @@ function renderFlaggedQueue() {
     return true;
   };
 
-  const filteredNotes = notes.filter(n => filterItem(n, true));
-  const filteredReplies = replies.filter(r => filterItem(r, false));
+  // Triage order: crisis flags first, then longest waiting first.
+  const isCrisisItem = i => Boolean(i.isCrisis || (i.moderationReason && i.moderationReason.toLowerCase().includes('crisis')));
+  const triage = (a, b) => (isCrisisItem(b) - isCrisisItem(a)) || (new Date(a.createdAt) - new Date(b.createdAt));
+  const filteredNotes = notes.filter(n => filterItem(n, true)).sort(triage);
+  const filteredReplies = replies.filter(r => filterItem(r, false)).sort(triage);
   const totalVisible = filteredNotes.length + filteredReplies.length;
 
   if (totalVisible === 0) {
@@ -4756,7 +4769,7 @@ function renderFlaggedQueue() {
         </td>
         <td>
           <div style="font-weight: 700; color: white; font-size: 12.5px;">${escapeHtml(note.room?.name || 'General Support')}</div>
-          <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px;">${formatDateString(note.createdAt)}</div>
+          <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px;">${formatDateString(note.createdAt)} &middot; ${escapeHtml(waitingLabel(note.createdAt))}</div>
         </td>
         <td>
           <span style="font-size: 12px; font-weight: 600; color: #a78bfa;">${escapeHtml(note.nickname || 'Peer')}</span>
@@ -4825,6 +4838,7 @@ function renderFlaggedQueue() {
         </td>
         <td>
           <div style="font-weight: 700; color: white; font-size: 12.5px;">${escapeHtml(reply.note?.room?.name || 'Peer Chat')}</div>
+          <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px;">${escapeHtml(waitingLabel(reply.createdAt))}</div>
           <div style="font-size: 10px; color: rgba(255,255,255,0.4); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;">
             Parent: "${escapeHtml(reply.note?.content || '')}"
           </div>
@@ -4875,7 +4889,11 @@ function renderFlaggedQueue() {
 }
 
 // Moderation Action: Approve / Reject Content
+const resolvingItems = new Set();
 window.resolveModeration = async function(type, itemId, action, contentExcerpt = '') {
+  // Ignore a second click while the first is in flight.
+  if (resolvingItems.has(itemId)) return;
+  resolvingItems.add(itemId);
   try {
     const res = await apiPost(`/admin/talk/flagged/${type}/${itemId}/resolve`, { action: String(action).toUpperCase() });
     if (res && res.success) {
@@ -4894,6 +4912,12 @@ window.resolveModeration = async function(type, itemId, action, contentExcerpt =
       localStorage.setItem('wellmindly_moderation_audit_log', JSON.stringify(state.moderationAuditLog));
 
       showToast(`Flag resolved: Content ${action === 'approve' ? 'approved' : 'rejected'}.`, 'success');
+      // Drop the row now so the next item is in reach; the refetch below confirms it.
+      if (state.flaggedData) {
+        const key = type === 'note' ? 'notes' : 'replies';
+        state.flaggedData[key] = (state.flaggedData[key] || []).filter(i => i.id !== itemId);
+        renderFlaggedQueue();
+      }
       fetchTalkModerationData();
     } else {
       showToast('Failed to resolve moderation item.', 'error');
@@ -4901,6 +4925,8 @@ window.resolveModeration = async function(type, itemId, action, contentExcerpt =
   } catch (err) {
     console.error('Resolve moderation error:', err);
     showToast('Error updating moderation status.', 'error');
+  } finally {
+    resolvingItems.delete(itemId);
   }
 };
 
