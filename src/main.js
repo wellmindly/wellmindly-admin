@@ -4674,6 +4674,12 @@ function renderAdminRoomsList(rooms) {
   `).join('');
 }
 
+// Broad on purpose: a false positive only moves a post up the queue, a miss could bury a crisis.
+const CRISIS_LIKE_RE = /crisis|self[\s_-]?harm|suicid|harm|safety|risk|danger|kill|\bdie\b|end my life/i;
+function isCrisisLike(item) {
+  return item.isCrisis === true || CRISIS_LIKE_RE.test(String(item.moderationReason || ''));
+}
+
 // "waiting 3h" for the moderation queue; empty-safe when the date is missing.
 function waitingLabel(iso) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -4711,8 +4717,7 @@ function renderFlaggedQueue() {
   const filterItem = (item, isNote) => {
     if (!filterReason) return true;
     if (filterReason === 'CRISIS') {
-      const isCrisis = item.isCrisis || (item.moderationReason && item.moderationReason.toLowerCase().includes('crisis'));
-      return isCrisis;
+      return isCrisisLike(item);
     }
     if (filterReason === 'USER') {
       return isNote ? item.isReported : item.status === 'PENDING';
@@ -4723,11 +4728,13 @@ function renderFlaggedQueue() {
     return true;
   };
 
-  // Triage order: crisis flags first, then longest waiting first.
-  const isCrisisItem = i => Boolean(i.isCrisis || (i.moderationReason && i.moderationReason.toLowerCase().includes('crisis')));
-  const triage = (a, b) => (isCrisisItem(b) - isCrisisItem(a)) || (new Date(a.createdAt) - new Date(b.createdAt));
-  const filteredNotes = notes.filter(n => filterItem(n, true)).sort(triage);
-  const filteredReplies = replies.filter(r => filterItem(r, false)).sort(triage);
+  // Triage order: likely-crisis first (recall wins: broad match, a false alarm only moves a post up),
+  // then posts the AI flagged, then user reports; within a group the longest waiting first.
+  const rank = (i, isNote) => (isCrisisLike(i) ? 2 : ((isNote ? !i.isReported : i.status !== 'PENDING') ? 1 : 0));
+  const waited = i => { const t = new Date(i.createdAt).getTime(); return Number.isFinite(t) ? t : Infinity; };
+  const triage = isNote => (a, b) => (rank(b, isNote) - rank(a, isNote)) || (waited(a) - waited(b) || 0);
+  const filteredNotes = notes.filter(n => filterItem(n, true)).sort(triage(true));
+  const filteredReplies = replies.filter(r => filterItem(r, false)).sort(triage(false));
   const totalVisible = filteredNotes.length + filteredReplies.length;
 
   if (totalVisible === 0) {

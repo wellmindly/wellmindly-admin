@@ -128,6 +128,35 @@ test.describe("triage order", () => {
   });
 });
 
+test.describe("triage order, recall first", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("an AI-style reason without the word crisis, and isCrisis:true, outrank older ordinary reports; bad dates do not break the sort", async ({ page, api, signIn, pageErrors }) => {
+    const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+    mockQueue(api, {
+      flaggedNotes: [
+        { ...NOTE, id: "a", nickname: "OldReport", isCrisis: false, isReported: true, moderationReason: "Reported by a peer", createdAt: ago(40) },
+        { ...NOTE, id: "b", nickname: "AiRisk", isCrisis: undefined, isReported: false, moderationReason: "Student may be at risk of self-harm", createdAt: ago(2) },
+        { ...NOTE, id: "c", nickname: "FlagTrue", isCrisis: true, moderationReason: "Flagged", createdAt: ago(1) },
+        { ...NOTE, id: "d", nickname: "BadDate", isCrisis: false, isReported: true, moderationReason: "Reported", createdAt: "not-a-date" },
+        { ...NOTE, id: "e", nickname: "AiOther", isCrisis: false, isReported: false, moderationReason: "Muted automatically", createdAt: ago(3) },
+      ],
+      flaggedReplies: [],
+    });
+    await signIn();
+    await openModeration(page);
+    const rows = page.locator("#flagged-content-list > tr");
+    await expect(rows).toHaveCount(5);
+    // Crisis-like first (longest waiting first), then AI-flagged, then user reports; invalid date last in its group.
+    await expect(rows.nth(0)).toContainText("AiRisk");
+    await expect(rows.nth(1)).toContainText("FlagTrue");
+    await expect(rows.nth(2)).toContainText("AiOther");
+    await expect(rows.nth(3)).toContainText("OldReport");
+    await expect(rows.nth(4)).toContainText("BadDate");
+    expect(pageErrors).toEqual([]);
+  });
+});
+
 test.describe("a failed queue load", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
