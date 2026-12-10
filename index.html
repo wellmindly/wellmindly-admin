@@ -1146,7 +1146,7 @@
                   <h3 style="margin: 0; font-size: 14.5px;">
                     <i class="bx bx-history text-teal" style="margin-right: 6px;"></i> Moderation Audit History Log
                   </h3>
-                  <p class="section-subtitle" style="margin: 0; font-size: 11px;">Resolved content interventions, recorded in this browser</p>
+                  <p class="section-subtitle" id="moderation-audit-log-subtitle" style="margin: 0; font-size: 11px;">Resolved and escalated posts, shared by all admins</p>
                 </div>
               </div>
 
@@ -1155,10 +1155,10 @@
                   <thead>
                     <tr>
                       <th style="width: 80px;">Item Type</th>
-                      <th>Content Excerpt</th>
+                      <th>Item</th>
                       <th>Moderator Action</th>
-                      <th>Resolution Note</th>
-                      <th>Resolved At</th>
+                      <th>Note</th>
+                      <th>By &amp; When</th>
                     </tr>
                   </thead>
                   <tbody id="moderation-audit-log-body">
@@ -1166,11 +1166,14 @@
                   </tbody>
                 </table>
               </div>
+              <div id="moderation-audit-log-more" class="hidden" style="display: flex; justify-content: center; margin-top: 12px;">
+                <button type="button" class="btn-secondary small" onclick="loadMoreModerationLog()">Show older entries</button>
+              </div>
             </div>
 
             <!-- Housekeeping, kept apart from the log it affects -->
             <div style="margin-top: 28px; display: flex; justify-content: flex-end;">
-              <button type="button" class="btn-link-quiet" onclick="clearLocalAuditLog()" style="background: none; border: none; color: rgba(255,255,255,0.45); font-size: 11.5px; text-decoration: underline; cursor: pointer; padding: 6px 4px;">
+              <button type="button" id="btn-clear-local-audit-log" class="btn-link-quiet hidden" onclick="clearLocalAuditLog()" style="background: none; border: none; color: rgba(255,255,255,0.45); font-size: 11.5px; text-decoration: underline; cursor: pointer; padding: 6px 4px;">
                 Clear this browser's copy of the log
               </button>
             </div>
