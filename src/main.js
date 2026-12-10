@@ -1160,7 +1160,9 @@ async function apiRequest(endpoint, options = {}) {
   // through to the normal error path below.
   if (response.status === 401) {
     handleSessionExpired();
-    throw new Error(SESSION_EXPIRED_MESSAGE);
+    const expired = new Error(SESSION_EXPIRED_MESSAGE);
+    expired.status = 401; // lets callers skip their own error toast after sign-out
+    throw expired;
   }
 
   if (!response.ok) {
