@@ -83,13 +83,79 @@ for (const vp of [
       expect(api.lastBody("POST", "/admin/talk/flagged/note/note-1/resolve")).toEqual({ action: "APPROVE" });
 
       api.json("POST", "/admin/talk/flagged/reply/reply-1/resolve", { success: true });
-      await rows.nth(1).getByRole("button", { name: "Reject" }).click();
+      await rows.filter({ hasText: "KindFox" }).getByRole("button", { name: "Reject" }).click();
       await expect.poll(() => api.count("POST", "/admin/talk/flagged/reply/reply-1/resolve")).toBe(1);
       expect(api.lastBody("POST", "/admin/talk/flagged/reply/reply-1/resolve")).toEqual({ action: "REJECT" });
       expect(pageErrors).toEqual([]);
     });
   });
 }
+
+test.describe("triage order", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("crisis first, then longest waiting; resolving a row removes it at once and ignores a double click", async ({ page, api, signIn, pageErrors }) => {
+    const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+    mockQueue(api, {
+      flaggedNotes: [
+        { ...NOTE, id: "n-new", nickname: "NewestReport", isCrisis: false, moderationReason: "Reported", createdAt: ago(1) },
+        { ...NOTE, id: "n-old", nickname: "OldestReport", isCrisis: false, moderationReason: "Reported", createdAt: ago(30) },
+        { ...NOTE, id: "n-crisis", nickname: "CrisisPost", isCrisis: true, createdAt: ago(2) },
+      ],
+      flaggedReplies: [],
+    });
+    await signIn();
+    await openModeration(page);
+
+    const rows = page.locator("#flagged-content-list > tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("CrisisPost");
+    await expect(rows.nth(1)).toContainText("OldestReport");
+    await expect(rows.nth(1)).toContainText("waiting 30h");
+    await expect(rows.nth(2)).toContainText("NewestReport");
+
+    // The server never answers the refetch the same way twice here; the row must still vanish immediately.
+    api.on("POST", "/admin/talk/flagged/note/n-crisis/resolve", async (route) => {
+      await new Promise((r) => setTimeout(r, 300));
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true }) });
+    });
+    api.json("GET", "/admin/talk/flagged", { flaggedNotes: [], flaggedReplies: [] });
+    const approve = rows.nth(0).getByRole("button", { name: "Approve" });
+    await approve.dblclick();
+    await expect(page.locator("#flagged-content-list")).not.toContainText("CrisisPost");
+    expect(api.count("POST", "/admin/talk/flagged/note/n-crisis/resolve")).toBe(1);
+    expect(pageErrors).toEqual([]);
+  });
+});
+
+test.describe("triage order, recall first", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("an AI-style reason without the word crisis, and isCrisis:true, outrank older ordinary reports; bad dates do not break the sort", async ({ page, api, signIn, pageErrors }) => {
+    const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+    mockQueue(api, {
+      flaggedNotes: [
+        { ...NOTE, id: "a", nickname: "OldReport", isCrisis: false, isReported: true, moderationReason: "Reported by a peer", createdAt: ago(40) },
+        { ...NOTE, id: "b", nickname: "AiRisk", isCrisis: undefined, isReported: false, moderationReason: "Student may be at risk of self-harm", createdAt: ago(2) },
+        { ...NOTE, id: "c", nickname: "FlagTrue", isCrisis: true, moderationReason: "Flagged", createdAt: ago(1) },
+        { ...NOTE, id: "d", nickname: "BadDate", isCrisis: false, isReported: true, moderationReason: "Reported", createdAt: "not-a-date" },
+        { ...NOTE, id: "e", nickname: "AiOther", isCrisis: false, isReported: false, moderationReason: "Muted automatically", createdAt: ago(3) },
+      ],
+      flaggedReplies: [],
+    });
+    await signIn();
+    await openModeration(page);
+    const rows = page.locator("#flagged-content-list > tr");
+    await expect(rows).toHaveCount(5);
+    // Crisis-like first (longest waiting first), then AI-flagged, then user reports; invalid date last in its group.
+    await expect(rows.nth(0)).toContainText("AiRisk");
+    await expect(rows.nth(1)).toContainText("FlagTrue");
+    await expect(rows.nth(2)).toContainText("AiOther");
+    await expect(rows.nth(3)).toContainText("OldReport");
+    await expect(rows.nth(4)).toContainText("BadDate");
+    expect(pageErrors).toEqual([]);
+  });
+});
 
 test.describe("a failed queue load", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
