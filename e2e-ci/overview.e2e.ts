@@ -21,6 +21,7 @@ function mockToday(api: ApiMock) {
       data: [
         { id: "s1", status: "CONFIRMED", startTime: soon, endTime: soon },
         { id: "s2", status: "CANCELLED_BY_STUDENT", startTime: soon, endTime: soon },
+        { id: "s3", status: "EXPIRED", startTime: soon, endTime: soon },
       ],
     });
 }

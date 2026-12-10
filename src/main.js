@@ -1233,7 +1233,7 @@ async function loadOverviewData() {
     general: null
   };
   if (todaySessions && Array.isArray(todaySessions.data)) {
-    const live = todaySessions.data.filter(x => !String(x.status || '').startsWith('CANCELLED'));
+    const live = todaySessions.data.filter(x => !String(x.status || '').startsWith('CANCELLED') && x.status !== 'EXPIRED');
     const now = Date.now();
     today.sessions = {
       total: live.length,
