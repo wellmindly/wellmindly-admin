@@ -186,12 +186,21 @@
           
           <!-- TAB: Overview -->
           <div id="tab-overview" class="tab-pane">
-            <div style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 16px;">
-              <button type="button" class="btn-secondary small" onclick="exportDashboardSummaryCSV()">
-                <i class="bx bx-download"></i>
-                <span>Export Dashboard KPIs CSV</span>
-              </button>
-            </div>
+            <section class="today-section" aria-labelledby="today-title">
+              <div class="today-header">
+                <div>
+                  <h3 id="today-title">Today</h3>
+                  <p class="today-summary" id="today-summary" role="status">Checking what is waiting...</p>
+                </div>
+                <button type="button" class="btn-secondary small" onclick="exportDashboardSummaryCSV()">
+                  <i class="bx bx-download"></i>
+                  <span>Export Dashboard KPIs CSV</span>
+                </button>
+              </div>
+              <div class="today-grid" id="today-grid">
+                <div class="today-tile is-loading"><span class="today-label">Loading...</span></div>
+              </div>
+            </section>
             <!-- 1. Executive KPI Summary Cards -->
             <div class="kpi-grid">
               <!-- Card 1: Total Students -->
@@ -310,24 +319,7 @@
                   </div>
                 </div>
 
-                <!-- Immediate Attention & Urgent Activity Ticker -->
-                <div class="urgent-widget glass-card mt-20">
-                  <div class="widget-header">
-                    <div class="flex-row gap-8 items-center">
-                      <div class="urgent-pulse-indicator"></div>
-                      <h3 style="font-size: 15px; font-weight: 700; color: white;">Requires Attention</h3>
-                    </div>
-                    <span class="urgent-count-badge" id="urgent-pending-count">0 Action Items</span>
-                  </div>
-                  <p class="widget-subtitle">Real-time triage items, pending counselor applications & inquiries</p>
-                  
-                  <div class="urgent-items-list" id="urgent-activity-feed">
-                    <div class="urgent-empty-state">
-                      <i class="bx bx-check-double"></i>
-                      <p>All clear. No urgent crisis flags or pending applications.</p>
-                    </div>
-                  </div>
-
+                <div class="glass-card mt-20 quick-actions-card" style="padding: 18px;">
                   <!-- Quick Action Admin Shortcuts -->
                   <div class="quick-shortcuts-section">
                     <p class="shortcuts-title">Quick Actions</p>
@@ -766,7 +758,7 @@
             </div>
           </div>
 
-          <!-- TAB: Counsellors & Coaching (Onboarding Applications) -->
+          <!-- TAB: Counselors (Onboarding Applications) -->
           <div id="tab-counselors" class="tab-pane hidden">
             <!-- Applications KPI Strip -->
             <div class="kpi-grid" style="margin-bottom: 20px;">
@@ -791,7 +783,7 @@
                 <div class="kpi-data">
                   <h3>Verified Credentials</h3>
                   <p class="kpi-value text-emerald" id="kpi-counselor-apps-verified">0</p>
-                  <p class="kpi-meta text-secondary">Licensed therapists & coaches</p>
+                  <p class="kpi-meta text-secondary">Licensed therapists & peer counselors</p>
                 </div>
               </div>
               <div class="kpi-card glow-card">
@@ -836,7 +828,7 @@
                   <option value="">All Credential Categories & Stages</option>
                   <option value="PSYCH">Clinical Psychologists</option>
                   <option value="LCSW">LCSW / LMFT Licensed</option>
-                  <option value="COACH">Student Life Coaches</option>
+                  <option value="COACH">Peer Counselors</option>
                   <option value="STAGE_NEW">Stage: New Application</option>
                   <option value="STAGE_DOCS">Stage: Docs Requested</option>
                   <option value="STAGE_INVITED">Stage: Portal Invite Sent</option>
@@ -1495,7 +1487,7 @@
                     <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px; padding: 3px 8px; border-radius: 12px; font-weight: 600;">Live Enforced</span>
                   </div>
                   <p style="font-size: 13px; color: #94a3b8; line-height: 1.5; max-width: 720px; margin: 0;">
-                    Manage which students are eligible for 1-on-1 human coaching sessions. Students match either by having an official university domain (e.g. <code>@ves.ac.in</code>) or by being explicitly whitelisted in the Bypass list (e.g. <code>jmalani54@gmail.com</code>).
+                    Manage which students are eligible for 1-on-1 counselor sessions. Students match either by having an official university domain (e.g. <code>@ves.ac.in</code>) or by being explicitly whitelisted in the Bypass list (e.g. <code>jmalani54@gmail.com</code>).
                   </p>
                 </div>
                 <!-- Quick Stats Strip -->

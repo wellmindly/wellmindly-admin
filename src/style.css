@@ -3092,3 +3092,31 @@ select[aria-invalid="true"] {
   .pg-facts { grid-template-columns: 1fr; }
   .pg-facts dt { margin-top: 6px; }
 }
+
+/* Overview: "Today" attention strip */
+.today-section { margin-bottom: 24px; }
+.today-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.today-header h3 { font-family: var(--font-display); font-size: 20px; color: hsl(var(--text-primary)); }
+.today-summary { font-size: 13px; color: hsl(var(--text-secondary)); margin-top: 2px; }
+.today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.today-tile {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 4px; align-items: center; text-align: left;
+  padding: 14px 16px; border-radius: 14px; cursor: pointer; font: inherit; color: hsl(var(--text-primary));
+  background: rgba(15, 23, 42, 0.7); border: 1px solid hsl(var(--border-glass));
+  transition: border-color var(--transition-smooth), transform var(--transition-smooth);
+}
+.today-tile:hover { border-color: hsl(var(--border-glass-light)); transform: translateY(-1px); }
+.today-tile:focus-visible { outline: 2px solid hsl(var(--accent-cyan)); outline-offset: 2px; }
+.today-icon { font-size: 20px; display: inline-flex; }
+.today-label { font-size: 12.5px; font-weight: 600; color: hsl(var(--text-secondary)); }
+.today-count { grid-column: 1 / -1; font-family: var(--font-display); font-size: 30px; font-weight: 700; line-height: 1.1; }
+.today-sub { grid-column: 1 / -1; font-size: 12px; color: hsl(var(--text-secondary)); min-height: 1.2em; overflow-wrap: anywhere; }
+.today-tile.is-critical { border-color: rgba(239, 68, 68, 0.55); background: rgba(127, 29, 29, 0.25); }
+.today-tile.is-critical .today-count, .today-tile.is-critical .today-icon { color: #fca5a5; }
+.today-tile.is-warning { border-color: rgba(245, 158, 11, 0.5); }
+.today-tile.is-warning .today-count, .today-tile.is-warning .today-icon { color: #fcd34d; }
+.today-tile.is-info .today-icon { color: #7dd3fc; }
+.today-tile.is-clear .today-count { color: hsl(var(--text-muted)); }
+.today-tile.is-failed { border-style: dashed; }
+.today-tile.is-loading { cursor: default; min-height: 92px; }
+@media (prefers-reduced-motion: reduce) { .today-tile { transition: none; } .today-tile:hover { transform: none; } }

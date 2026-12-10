@@ -462,7 +462,7 @@ function setupEventHandlers() {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-tab]');
     if (!btn) return;
-    if (btn.classList.contains('btn-shortcut') || btn.classList.contains('urgent-item') || btn.classList.contains('urgent-action-btn') || btn.closest('.urgent-widget')) {
+    if (btn.classList.contains('btn-shortcut') || btn.classList.contains('today-tile')) {
       const tabName = btn.getAttribute('data-tab');
       if (tabName) {
         e.preventDefault();
@@ -949,7 +949,7 @@ const TAB_TITLES = {
   students: { breadcrumb: 'Student Registry', title: 'Student Directory', subtitle: 'Browse student profiles, crisis signals, and longitudinal check-in timelines.' },
   quizzes: { breadcrumb: 'Assessments Hub', title: 'Interactive Assessments & Screeners', subtitle: 'Inspect clinical blueprints, diagnostic thresholds, and submitted answer sheets.' },
   moderation: { breadcrumb: 'TalkMindly Safety', title: 'TalkMindly Safety & Moderation', subtitle: 'Review anonymous peer chat flags, track AI costs, and manage TalkRooms.' },
-  counselors: { breadcrumb: 'Counselor Applications', title: 'Counselor Onboarding Applications', subtitle: 'Review therapist and student coach verification credentials and applications.' },
+  counselors: { breadcrumb: 'Counselor Applications', title: 'Counselor Onboarding Applications', subtitle: 'Review therapist and peer counselor verification credentials and applications.' },
   'counselor-mgmt': { breadcrumb: 'Counselor Directory', title: 'Counselor Portal Provisioning', subtitle: 'Invite new counselors, manage credentials, and toggle clinical account statuses.' },
   'master-calendar': { breadcrumb: 'Master Calendar', title: 'Master Sessions Calendar', subtitle: 'Cross-counselor schedule management, room links, and session status filters.' },
   'dual-feedback': { breadcrumb: 'Dual Feedback', title: 'Dual Feedback Analytics', subtitle: 'Inspect Student-to-Counselor ratings and Counselor clinical evaluations.' },
@@ -1206,14 +1206,16 @@ async function apiDelete(endpoint) {
 // Overview: only what the KPIs and the activity feed need. Counts come from
 // totals (page size 1 or aggregate endpoints), never from downloading whole tables.
 async function loadOverviewData() {
-  const [metricsData, talkMetrics, studentsPage, activeCounselors, underReview, counsContacts, uniContacts] = await Promise.all([
+  const [metricsData, talkMetrics, studentsPage, activeCounselors, underReview, counsContacts, uniContacts, todaySessions, generalInbox] = await Promise.all([
     apiFetch('/admin/metrics'),
     apiFetch('/admin/talk/metrics'),
     apiFetch('/admin/students?page=1&limit=1'),
     apiFetch('/v1/admin/counselors?status=ACTIVE&limit=1').catch(() => null),
     apiFetch('/v1/admin/counselors?status=UNDER_REVIEW&limit=1').catch(() => null),
     apiFetch('/contacts/counselor?page=1&limit=50'),
-    apiFetch('/contacts/university?page=1&limit=50')
+    apiFetch('/contacts/university?page=1&limit=50'),
+    apiFetch(`/v1/admin/calendar?startDate=${encodeURIComponent(startOfToday())}&endDate=${encodeURIComponent(startOfTomorrow())}&limit=200`),
+    apiFetch('/contacts/general?page=1&limit=50&type=inquiries')
   ]);
 
   if (metricsData) state.metrics = metricsData;
@@ -1221,6 +1223,27 @@ async function loadOverviewData() {
     state.talkMetrics = talkMetrics;
     // The moderation queue holds FLAGGED and REJECTED (muted) posts; this is its size.
     state.overviewCounts.talkFlagged = (talkMetrics.flaggedNotes || 0) + (talkMetrics.flaggedReplies || 0);
+  }
+  // Today strip inputs. null means "that request failed": the tile says so instead of showing a zero.
+  const today = state.overviewCounts.today = {
+    flagged: talkMetrics ? { notes: talkMetrics.flaggedNotes || 0, replies: talkMetrics.flaggedReplies || 0 } : null,
+    counselorApps: null,
+    sessions: null,
+    university: null,
+    general: null
+  };
+  if (todaySessions && Array.isArray(todaySessions.data)) {
+    const live = todaySessions.data.filter(x => !String(x.status || '').startsWith('CANCELLED'));
+    const now = Date.now();
+    today.sessions = {
+      total: live.length,
+      ahead: live.filter(x => ['PENDING', 'CONFIRMED', 'IN_PROGRESS'].includes(x.status) && new Date(x.endTime || x.startTime).getTime() >= now).length,
+      more: todaySessions.data.length >= 200
+    };
+  }
+  if (generalInbox && Array.isArray(generalInbox.contacts)) {
+    const pending = generalInbox.contacts.filter(g => (state.generalContactStatus[g.id] || 'PENDING_REPLY') === 'PENDING_REPLY');
+    today.general = { pending: pending.length, more: (generalInbox.total || 0) > generalInbox.contacts.length, latest: pending[0] || null };
   }
   if (studentsPage && typeof studentsPage.total === 'number') state.studentsTotal = studentsPage.total;
   const metaTotal = res => (res && res.meta && typeof res.meta.total === 'number' ? res.meta.total : null);
@@ -1238,6 +1261,7 @@ async function loadOverviewData() {
       more: (counsContacts.total || 0) > rows.length,
       latest: fresh[0] || null
     };
+    today.counselorApps = state.overviewCounts.counselorApps;
   }
   if (uniContacts) {
     const rows = uniContacts.requests || [];
@@ -1248,8 +1272,10 @@ async function loadOverviewData() {
       more: (uniContacts.total || 0) > rows.length,
       latest: fresh[0] || null
     };
+    today.university = state.overviewCounts.universityRequests;
   }
 
+  renderTodayAttention();
   renderOverview();
   return !!metricsData;
 }
@@ -1299,113 +1325,63 @@ function renderOverview() {
   if (elDailyAvg) elDailyAvg.textContent = `${dailyAvgVal} / day`;
 
   renderOverviewCharts();
-  renderUrgentActivityFeed(criticalCount);
 }
 
-// Render Real-time Urgent Activity Ticker
-function renderUrgentActivityFeed(criticalCount) {
-  const feedContainer = document.getElementById('urgent-activity-feed');
-  const badgeCount = document.getElementById('urgent-pending-count');
-  if (!feedContainer) return;
+// "Today" strip: what needs the admin right now, using only counts the existing
+// endpoints return. A failed request shows "Couldn't load", never a zero.
+function renderTodayAttention() {
+  const grid = document.getElementById('today-grid');
+  if (!grid) return;
+  const t = (state.overviewCounts && state.overviewCounts.today) || {};
+  const plus = x => (x && x.more ? '+' : '');
+  const plural = (n, one, many) => (n === 1 ? one : many);
+  const tiles = [];
 
-  const urgentItems = [];
+  tiles.push(t.flagged ? {
+    tab: 'moderation', icon: 'bxs-error-alt', label: 'Flagged TalkMindly posts', n: t.flagged.notes + t.flagged.replies, tone: 'critical',
+    sub: n => `${t.flagged.notes} ${plural(t.flagged.notes, 'note', 'notes')}, ${t.flagged.replies} ${plural(t.flagged.replies, 'reply', 'replies')} in the queue`,
+    cta: 'Open queue', clear: 'Queue is empty'
+  } : { tab: 'moderation', icon: 'bxs-error-alt', label: 'Flagged TalkMindly posts', failed: true });
 
-  // 1. Critical Clinical Alert Items
-  if (criticalCount > 0) {
-    urgentItems.push({
-      type: 'critical',
-      icon: 'bx-error-alt',
-      title: `${criticalCount} Flagged TalkMindly Post${criticalCount > 1 ? 's' : ''}`,
-      meta: 'Flagged or muted, in the moderation queue',
-      tab: 'moderation',
-      actionText: 'Open Queue'
-    });
-  }
+  tiles.push(t.counselorApps ? {
+    tab: 'counselors', icon: 'bxs-user-voice', label: 'Counselor applications', n: t.counselorApps.pending, more: t.counselorApps.more, tone: 'warning',
+    sub: () => (t.counselorApps.latest ? `Latest from ${t.counselorApps.latest.name || t.counselorApps.latest.firstName || 'an applicant'}` : 'Profiles waiting for approval'),
+    cta: 'Review', clear: 'No applications waiting'
+  } : { tab: 'counselors', icon: 'bxs-user-voice', label: 'Counselor applications', failed: true });
 
-  // 2. Counselor applications and profiles waiting for a decision
-  const counselorApps = state.overviewCounts.counselorApps;
-  if (counselorApps.pending > 0) {
-    const latest = counselorApps.latest;
-    const n = `${counselorApps.pending}${counselorApps.more ? '+' : ''}`;
-    urgentItems.push({
-      type: 'warning',
-      icon: 'bx-user-voice',
-      title: `${n} Counselor ${counselorApps.pending === 1 && !counselorApps.more ? 'Item' : 'Items'} Pending`,
-      meta: latest ? `Latest application from ${latest.name || latest.firstName || 'Applicant'}` : 'Profiles waiting for approval',
-      tab: 'counselors',
-      actionText: 'Review Apps'
-    });
-  }
+  tiles.push(t.sessions ? {
+    tab: 'master-calendar', icon: 'bxs-calendar-event', label: 'Sessions today', n: t.sessions.total, more: t.sessions.more, tone: 'info', alwaysInfo: true,
+    sub: () => `${t.sessions.ahead} still ahead`,
+    cta: 'Open calendar', clear: 'No sessions today'
+  } : { tab: 'master-calendar', icon: 'bxs-calendar-event', label: 'Sessions today', failed: true });
 
-  // 3. University partnership requests not yet contacted
-  const uniRequests = state.overviewCounts.universityRequests;
-  if (uniRequests.pending > 0) {
-    const latest = uniRequests.latest;
-    const n = `${uniRequests.pending}${uniRequests.more ? '+' : ''}`;
-    urgentItems.push({
-      type: 'info',
-      icon: 'bx-school',
-      title: `${n} New University ${uniRequests.pending === 1 && !uniRequests.more ? 'Inquiry' : 'Inquiries'}`,
-      meta: `Latest from ${(latest && (latest.institutionName || latest.universityName)) || 'Campus Administration'}`,
-      tab: 'university',
-      actionText: 'View Inquiries'
-    });
-  }
+  tiles.push(t.university ? {
+    tab: 'university', icon: 'bxs-school', label: 'Partnership requests', n: t.university.pending, more: t.university.more, tone: 'info',
+    sub: () => `Latest from ${(t.university.latest && (t.university.latest.institutionName || t.university.latest.universityName)) || 'a campus'}`,
+    cta: 'View requests', clear: 'No new requests'
+  } : { tab: 'university', icon: 'bxs-school', label: 'Partnership requests', failed: true });
 
-  // 4. General Support Contacts Pending Reply
-  const pendingGeneral = (state.generalContacts || []).filter(g => (state.generalContactStatus[g.id] || 'PENDING_REPLY') === 'PENDING_REPLY');
-  if (pendingGeneral.length > 0) {
-    urgentItems.push({
-      type: 'info',
-      icon: 'bx-envelope',
-      title: `${pendingGeneral.length} General Inquiry Pending Reply`,
-      meta: `From ${pendingGeneral[0].name || 'Visitor'} (${pendingGeneral[0].email})`,
-      tab: 'contacts',
-      actionText: 'Open Inbox'
-    });
-  }
+  tiles.push(t.general ? {
+    tab: 'contacts', icon: 'bx-envelope', label: 'Contact messages', n: t.general.pending, more: t.general.more, tone: 'info',
+    sub: () => (t.general.latest ? `Latest from ${t.general.latest.name || 'a visitor'}` : ''),
+    cta: 'Open inbox', clear: 'Nothing awaiting a reply'
+  } : { tab: 'contacts', icon: 'bx-envelope', label: 'Contact messages', failed: true });
 
-  // Update counter badge
-  if (badgeCount) {
-    const totalActionItems = urgentItems.length;
-    badgeCount.textContent = totalActionItems === 1 ? '1 Action Item' : `${totalActionItems} Action Items`;
-  }
+  let open = 0;
+  grid.innerHTML = tiles.map(x => {
+    const head = `<span class="today-icon"><i class="bx ${x.icon}" aria-hidden="true"></i></span><span class="today-label">${escapeHtml(x.label)}</span>`;
+    if (x.failed) {
+      return `<button type="button" class="today-tile is-failed" data-tab="${x.tab}">${head}<span class="today-count">&mdash;</span><span class="today-sub">Couldn't load. Open the tab to retry.</span></button>`;
+    }
+    const waiting = x.n > 0;
+    if (waiting && !x.alwaysInfo) open++;
+    const cls = waiting ? (x.alwaysInfo ? 'is-info' : `is-${x.tone}`) : 'is-clear';
+    const sub = waiting ? x.sub() : x.clear;
+    return `<button type="button" class="today-tile ${cls}" data-tab="${x.tab}">${head}<span class="today-count">${x.n.toLocaleString()}${x.more ? '+' : ''}</span><span class="today-sub">${escapeHtml(sub)}</span></button>`;
+  }).join('');
 
-  if (urgentItems.length === 0) {
-    feedContainer.innerHTML = `
-      <div class="urgent-empty-state">
-        <i class="bx bx-check-double"></i>
-        <p style="margin-bottom: 10px;">All clinical systems steady. No pending triage alerts.</p>
-        <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
-          <button type="button" class="urgent-action-btn" data-tab="students" style="padding: 6px 12px; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); color: #60a5fa;">
-            <i class="bx bxs-user-detail"></i> View Students
-          </button>
-          <button type="button" class="urgent-action-btn" data-tab="counselors" style="padding: 6px 12px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399;">
-            <i class="bx bxs-user-voice"></i> Counselor Apps
-          </button>
-          <button type="button" class="urgent-action-btn" data-tab="master-calendar" style="padding: 6px 12px; background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.3); color: #c084fc;">
-            <i class="bx bxs-calendar"></i> Master Calendar
-          </button>
-        </div>
-      </div>
-    `;
-    return;
-  }
-
-  feedContainer.innerHTML = urgentItems.map(item => `
-    <div class="urgent-item ${item.type}" data-tab="${item.tab}" style="cursor: pointer;" title="Click to open ${escapeHtml(item.tab)}">
-      <div class="urgent-item-info">
-        <div class="urgent-item-icon">
-          <i class="bx ${item.icon}"></i>
-        </div>
-        <div class="urgent-item-text">
-          <div class="urgent-item-title">${escapeHtml(item.title)}</div>
-          <div class="urgent-item-meta">${escapeHtml(item.meta)}</div>
-        </div>
-      </div>
-      <button type="button" class="urgent-action-btn" data-tab="${item.tab}">${item.actionText}</button>
-    </div>
-  `).join('');
+  const summary = document.getElementById('today-summary');
+  if (summary) summary.textContent = open === 0 ? 'Nothing is waiting on you.' : `${open} ${plural(open, 'item needs', 'items need')} you.`;
 }
 
 // Overview Charts Rendering
@@ -3570,7 +3546,7 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
       <td><span class="text-secondary" style="font-size: 12px;">${escapeHtml(item.phone || 'N/A')}</span></td>
       <td>
         <span class="badge-credentials" style="font-size: 11px; background: rgba(122, 91, 147, 0.2); color: #c084fc; border: 1px solid rgba(122, 91, 147, 0.4); padding: 3px 8px; border-radius: 4px;">
-          ${escapeHtml(item.credentials || (isInvitation ? 'Pending profile setup' : 'General Coaching'))}
+          ${escapeHtml(item.credentials || (isInvitation ? 'Pending profile setup' : 'Credentials not provided'))}
         </span>
       </td>
       <td>${stageHtml}</td>
@@ -3657,7 +3633,7 @@ function formatContactCategory(subject) {
   if (s.toLowerCase().includes('counsel') || s.toLowerCase().includes('coach')) {
     return `
       <div>
-        <div class="cell-primary">Human Coaching</div>
+        <div class="cell-primary">Counselor Sessions</div>
         <div style="margin-top: 3px;">
           <span class="status-chip teal"><span class="dot"></span> Waitlist</span>
         </div>
@@ -5566,6 +5542,13 @@ function startOfToday() {
   return d.toISOString();
 }
 
+function startOfTomorrow() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  return d.toISOString();
+}
+
 function calendarScopeParams() {
   const scope = filterState.masterCalendar.scope;
   if (scope === 'upcoming') return `&startDate=${encodeURIComponent(startOfToday())}`;
@@ -6801,7 +6784,7 @@ window.exportCounselorApplicationsCSV = async function() {
       c.name || '',
       c.email || '',
       c.phone || 'N/A',
-      c.credentials || 'General Coaching',
+      c.credentials || 'Credentials not provided',
       (c.experience || '').replace(/\r?\n/g, ' '),
       (c.message || '').replace(/\r?\n/g, ' '),
       stage,
