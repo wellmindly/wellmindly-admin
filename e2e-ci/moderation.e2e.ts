@@ -129,6 +129,7 @@ test.describe("triage order", () => {
     api.json("GET", "/admin/talk/flagged", { flaggedNotes: [], flaggedReplies: [] });
     const approve = rows.nth(0).getByRole("button", { name: "Approve" });
     await approve.dblclick();
+    await confirmOutreachNote(page);
     await expect(page.locator("#flagged-content-list")).not.toContainText("CrisisPost");
     expect(api.count("POST", "/admin/talk/flagged/note/n-crisis/resolve")).toBe(1);
     expect(pageErrors).toEqual([]);
@@ -161,6 +162,9 @@ test.describe("triage order, recall first", () => {
     await expect(rows.nth(3)).toContainText("OldReport");
     await expect(rows.nth(4)).toContainText("BadDate");
     expect(pageErrors).toEqual([]);
+  });
+});
+
 test.describe("approving a crisis-flagged post", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   const path = "/admin/talk/flagged/note/note-1/resolve";

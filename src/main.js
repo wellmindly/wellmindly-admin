@@ -375,7 +375,8 @@ function showAppDialog({
 
     cancelBtn.addEventListener('click', () => close(field ? null : false));
     confirmBtn.addEventListener('click', submit);
-    wrapper.addEventListener('click', (e) => { if (e.target === wrapper) close(field ? null : false); });
+    // A text prompt ignores backdrop clicks so a stray click (or the second half of a double click) cannot discard what was typed.
+    wrapper.addEventListener('click', (e) => { if (e.target === wrapper && !field) close(false); });
     document.addEventListener('keydown', onKey, true);
 
     document.body.appendChild(wrapper);
