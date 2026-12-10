@@ -3120,3 +3120,39 @@ select[aria-invalid="true"] {
 .today-tile.is-failed { border-style: dashed; }
 .today-tile.is-loading { cursor: default; min-height: 92px; }
 @media (prefers-reduced-motion: reduce) { .today-tile { transition: none; } .today-tile:hover { transform: none; } }
+
+/* Shared admin state: older-backend fallback notice and note thread */
+.local-only-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+  font-size: 12.5px;
+}
+.local-only-banner i { font-size: 18px; }
+.local-only-banner strong { color: #fbbf24; }
+.local-only-banner span { color: rgba(253, 230, 138, 0.85); }
+.shared-meta-line {
+  margin-top: 10px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+}
+.uni-note {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+.uni-note-text { font-size: 12px; color: #fff; white-space: pre-wrap; word-break: break-word; }
+.uni-note-meta { font-size: 10.5px; color: rgba(255, 255, 255, 0.5); margin-top: 4px; }
+.uni-note-form { display: flex; gap: 8px; }
+@media (max-width: 480px) {
+  .uni-note-form { flex-direction: column; }
+}

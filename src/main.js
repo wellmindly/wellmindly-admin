@@ -49,10 +49,11 @@ const state = {
   counselorContacts: [],
   generalContacts: [],
   activeInquiry: null,
-  universityStages: JSON.parse(localStorage.getItem('wellmindly_university_stages') || '{}'),
-  universityNotes: JSON.parse(localStorage.getItem('wellmindly_university_notes') || '{}'),
-  counselorStages: JSON.parse(localStorage.getItem('wellmindly_counselor_stages') || '{}'),
-  generalContactStatus: JSON.parse(localStorage.getItem('wellmindly_general_contact_status') || '{}'),
+  // Partnership stages, notes and general-inquiry status. Filled from the server
+  // (/admin/shared) or, on an older backend, from this browser (see SHARED ADMIN STATE).
+  universityStages: {},
+  universityNotes: {},
+  generalContactStatus: {},
   contactsSubTab: 'inquiries',
   contactsInquiriesTotal: 0,
   contactsNewsletterTotal: 0,
@@ -76,7 +77,7 @@ const state = {
   talkRooms: [],
   flaggedData: { notes: [], replies: [] },
   talkMetrics: null,
-  moderationAuditLog: JSON.parse(localStorage.getItem('wellmindly_moderation_audit_log') || '[]'),
+  moderationAuditLog: [],
   
   // Drill-down contexts
   activeQuizId: null, // Selected quiz ID in Quizzes tab
@@ -880,9 +881,12 @@ function checkAuthentication() {
     loginContainer.classList.add('hidden');
     appContainer.classList.remove('hidden');
     setPageTitle((TAB_TITLES[state.activeTab] || TAB_TITLES.overview).breadcrumb);
+    // Once per sign-in: move this browser's old local records to the server.
+    startSharedImport();
     loadTab(state.activeTab || 'overview', { force: true });
   } else {
     loadedTabs.clear();
+    resetSharedState();
     loginContainer.classList.remove('hidden');
     appContainer.classList.add('hidden');
     setPageTitle('Sign in');
@@ -1164,6 +1168,7 @@ async function apiRequest(endpoint, options = {}) {
     const httpError = new Error(data.error?.message || data.error || data.message || `HTTP error! Status: ${response.status}`);
     httpError.status = response.status;
     httpError.code = data.code || (data.error && data.error.code) || null;
+    httpError.data = data;
     throw httpError;
   }
 
@@ -1215,6 +1220,288 @@ async function apiDelete(endpoint) {
   return apiFetch(endpoint, { method: 'DELETE' });
 }
 
+// ── SHARED ADMIN STATE (/admin/shared) ───────────────────────────────
+// Partnership stages and notes, general-inquiry status and the moderation log
+// are stored on the server and shared by every admin. Older consoles kept them
+// in each browser's localStorage; those keys are uploaded once (POST /import)
+// and then only kept as a rollback backup, never read again while the server
+// answers. A backend without these routes answers 404: the console then falls
+// back to the browser copy and says "Saved only in this browser".
+const LEGACY_SHARED_KEYS = {
+  universityStages: 'wellmindly_university_stages',
+  generalContactStatus: 'wellmindly_general_contact_status',
+  universityNotes: 'wellmindly_university_notes',
+  counselorStages: 'wellmindly_counselor_stages',
+  moderationAuditLog: 'wellmindly_moderation_audit_log'
+};
+const SHARED_IMPORT_FLAG = 'wellmindly_shared_imported_v1';
+const CONTACT_STATE_KEY = { university: 'universityStages', general: 'generalContactStatus' };
+const NOTE_MAX_LENGTH = 2000;
+
+const shared = {
+  mode: 'unknown', // 'server' | 'local' (older backend, no /admin/shared routes)
+  importPromise: null,
+  meta: { university: {}, general: {} }, // contactId -> Status from the server ({ status, updatedAt, updatedBy })
+  notes: {}, // contactId -> Note[] from the server, newest first
+  modLog: { entries: [], nextBefore: null, loaded: false, loading: false, failed: false }
+};
+
+function readLocalJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const value = JSON.parse(raw);
+    if (Array.isArray(fallback) ? Array.isArray(value) : (value && typeof value === 'object' && !Array.isArray(value))) return value;
+  } catch { /* unreadable: treat as empty */ }
+  return fallback;
+}
+
+function writeLocalJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or blocked */ }
+}
+
+function sharedImportDone() {
+  try { return Boolean(localStorage.getItem(SHARED_IMPORT_FLAG)); } catch { return false; }
+}
+
+// Uploads this browser's old localStorage state once per browser. Idempotent on
+// the server (never overwrites), so a repeat after a failed attempt is harmless.
+async function runSharedImport() {
+  if (sharedImportDone()) return;
+  const body = {};
+  let present = false;
+  for (const [field, key] of Object.entries(LEGACY_SHARED_KEYS)) {
+    let raw = null;
+    try { raw = localStorage.getItem(key); } catch { /* blocked */ }
+    if (raw === null) continue;
+    present = true;
+    const value = readLocalJSON(key, field === 'moderationAuditLog' ? [] : {});
+    // The server keeps only ids, actions and times from the old log. The post
+    // excerpt and the note never leave this browser.
+    body[field] = field === 'moderationAuditLog'
+      ? value.slice(0, 500).map(e => (e && typeof e === 'object'
+        ? { id: e.id, itemType: e.itemType, action: e.action, resolvedAt: e.resolvedAt }
+        : e))
+      : value;
+  }
+  if (!present) return; // nothing kept in this browser
+  try {
+    const res = await apiRequest('/admin/shared/import', { method: 'POST', body: JSON.stringify(body) });
+    try { localStorage.setItem(SHARED_IMPORT_FLAG, new Date().toISOString()); } catch { /* blocked */ }
+    shared.mode = 'server';
+    const imported = res && res.imported ? Object.values(res.imported).reduce((a, n) => a + (Number(n) || 0), 0) : 0;
+    if (imported > 0) {
+      showToast(`Copied ${imported} saved ${imported === 1 ? 'item' : 'items'} from this browser to the shared admin records.`, 'success', 6000);
+    }
+  } catch (err) {
+    if (err.status === 404) { enterLocalSharedMode(); return; }
+    if (err.status === 401) return; // signed out by apiRequest
+    console.warn('Shared state import failed:', err);
+    showToast("Couldn't copy this browser's saved stages and notes to the server. It will try again next time you open the console.", 'warning', 7000);
+  }
+}
+
+// Called after sign-in. Every shared-state read waits for it, so imported
+// values show on the first render.
+function startSharedImport() {
+  if (!shared.importPromise) shared.importPromise = runSharedImport().catch(() => {});
+  return shared.importPromise;
+}
+
+function resetSharedState() {
+  shared.mode = 'unknown';
+  shared.importPromise = null;
+  shared.meta = { university: {}, general: {} };
+  shared.notes = {};
+  shared.modLog = { entries: [], nextBefore: null, loaded: false, loading: false, failed: false };
+  state.universityStages = {};
+  state.universityNotes = {};
+  state.generalContactStatus = {};
+  state.moderationAuditLog = [];
+}
+
+function isLocalSharedMode() {
+  return shared.mode === 'local';
+}
+
+// Older backend: read and write the browser copy, as before this change.
+function enterLocalSharedMode() {
+  if (shared.mode !== 'local') {
+    shared.mode = 'local';
+    state.universityStages = readLocalJSON(LEGACY_SHARED_KEYS.universityStages, {});
+    state.generalContactStatus = readLocalJSON(LEGACY_SHARED_KEYS.generalContactStatus, {});
+    state.universityNotes = readLocalJSON(LEGACY_SHARED_KEYS.universityNotes, {});
+    state.moderationAuditLog = readLocalJSON(LEGACY_SHARED_KEYS.moderationAuditLog, []);
+  }
+  renderSharedModeNotices();
+}
+
+function markSharedServerMode() {
+  if (shared.mode === 'server') return;
+  shared.mode = 'server';
+  renderSharedModeNotices();
+}
+
+// "Saved only in this browser" on the panes whose state is not shared.
+function renderSharedModeNotices() {
+  const local = isLocalSharedMode();
+  ['university', 'contacts', 'moderation'].forEach(tab => {
+    const pane = document.getElementById(`tab-${tab}`);
+    if (!pane) return;
+    let banner = pane.querySelector(':scope > .local-only-banner');
+    if (!local) { if (banner) banner.remove(); return; }
+    if (banner) return;
+    banner = document.createElement('div');
+    banner.className = 'local-only-banner';
+    banner.setAttribute('role', 'status');
+    const icon = document.createElement('i');
+    icon.className = 'bx bx-laptop';
+    const strong = document.createElement('strong');
+    strong.textContent = 'Saved only in this browser';
+    const detail = document.createElement('span');
+    detail.textContent = tab === 'moderation'
+      ? 'The server does not keep a shared moderation log yet. Other admins do not see this list.'
+      : 'The server does not keep shared stages and notes yet. Other admins do not see changes made here.';
+    banner.append(icon, strong, detail);
+    pane.prepend(banner);
+  });
+  const subtitle = document.getElementById('moderation-audit-log-subtitle');
+  if (subtitle) {
+    subtitle.textContent = local
+      ? 'Resolved content interventions, recorded in this browser'
+      : 'Shared by all admins. Entries are recorded by the server and cannot be edited or deleted.';
+  }
+  const clearBtn = document.getElementById('btn-clear-local-audit-log');
+  if (clearBtn) clearBtn.classList.toggle('hidden', !local);
+}
+
+function applyContactStatus(kind, s) {
+  const map = state[CONTACT_STATE_KEY[kind]];
+  if (!s || typeof s.contactId !== 'string') return;
+  map[s.contactId] = s.status;
+  shared.meta[kind][s.contactId] = s;
+}
+
+// Loads every stored status of one kind. Resolves to false only when the
+// server failed (not for an older backend, which falls back to the browser copy).
+async function loadSharedStatuses(kind) {
+  await startSharedImport();
+  if (isLocalSharedMode()) return true;
+  try {
+    const res = await apiRequest(`/admin/shared/contact-status?kind=${kind}`);
+    markSharedServerMode();
+    state[CONTACT_STATE_KEY[kind]] = {};
+    shared.meta[kind] = {};
+    (Array.isArray(res && res.statuses) ? res.statuses : []).forEach(s => applyContactStatus(kind, s));
+    return true;
+  } catch (err) {
+    if (err.status === 404) { enterLocalSharedMode(); return true; }
+    console.error(`Loading ${kind} contact statuses failed:`, err);
+    return false;
+  }
+}
+
+function describeActor(actor, fallback = 'An admin') {
+  return (actor && actor.name) || fallback;
+}
+
+function formatDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${formatDateString(iso)} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+// Saves one contact status. In server mode it sends the updatedAt this console
+// last saw, so a change made meanwhile by another admin is never overwritten:
+// the server answers 409 STALE_STATUS, and the console reloads and says so.
+// Resolves to 'saved', 'stale' or 'failed'.
+async function saveContactStatus(kind, contactId, status, labelFor) {
+  if (isLocalSharedMode()) {
+    state[CONTACT_STATE_KEY[kind]][contactId] = status;
+    writeLocalJSON(LEGACY_SHARED_KEYS[CONTACT_STATE_KEY[kind]], state[CONTACT_STATE_KEY[kind]]);
+    return 'saved';
+  }
+  const seen = shared.meta[kind][contactId];
+  try {
+    const res = await apiRequest(`/admin/shared/contact-status/${kind}/${encodeURIComponent(contactId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status, expectedUpdatedAt: seen ? seen.updatedAt : null })
+    });
+    applyContactStatus(kind, res && res.status);
+    return 'saved';
+  } catch (err) {
+    if (err.status === 409 && err.code === 'STALE_STATUS') {
+      const current = err.data && err.data.current;
+      if (current) applyContactStatus(kind, current);
+      else { delete state[CONTACT_STATE_KEY[kind]][contactId]; delete shared.meta[kind][contactId]; }
+      await loadSharedStatuses(kind);
+      const now = state[CONTACT_STATE_KEY[kind]][contactId];
+      const who = current ? describeActor(current.updatedBy, 'Another admin') : 'Another admin';
+      showToast(`Not saved: ${who} changed this to "${labelFor(now)}" a moment ago. The latest is shown now; change it again if you still need to.`, 'warning', 8000);
+      return 'stale';
+    }
+    if (err.status === 404) {
+      // The backend was rolled back mid-session: keep working on the browser copy.
+      enterLocalSharedMode();
+      return saveContactStatus(kind, contactId, status, labelFor);
+    }
+    if (err.status !== 401) showToast(`Couldn't save: ${err.message || 'unknown error'}`, 'error', 6000);
+    return 'failed';
+  }
+}
+
+const UNIVERSITY_STAGE_LABELS = {
+  NEW: 'New Inquiry',
+  CONTACTED: 'Contacted / Discovery',
+  DEMO_SCHEDULED: 'Demo Scheduled',
+  PARTNERED: 'Active Partnered Campus'
+};
+const GENERAL_STATUS_LABELS = { PENDING_REPLY: 'Pending Reply', RESOLVED: 'Resolved' };
+const universityStageLabel = s => UNIVERSITY_STAGE_LABELS[s || 'NEW'] || String(s);
+const generalStatusLabel = s => GENERAL_STATUS_LABELS[s || 'PENDING_REPLY'] || String(s);
+
+// ── Moderation log ──
+const MODERATION_ACTION_LABELS = {
+  APPROVE: 'Approved (Restored)',
+  REJECT: 'Rejected (Muted)',
+  DELETE: 'Deleted',
+  ESCALATE_COUNSELOR: 'Escalated: Counselor',
+  ESCALATE_CRISIS: 'Escalated: Crisis'
+};
+
+async function loadModerationLog({ more = false } = {}) {
+  await startSharedImport();
+  if (isLocalSharedMode()) { renderModerationAuditLog(); return true; }
+  const log = shared.modLog;
+  if (log.loading) return true;
+  if (more && !log.nextBefore) return true;
+  log.loading = true;
+  renderModerationAuditLog();
+  try {
+    const qs = new URLSearchParams({ limit: '50' });
+    if (more) qs.set('before', log.nextBefore);
+    const res = await apiRequest(`/admin/shared/moderation-log?${qs.toString()}`);
+    markSharedServerMode();
+    const entries = Array.isArray(res && res.entries) ? res.entries : [];
+    log.entries = more ? log.entries.concat(entries) : entries;
+    log.nextBefore = (res && res.nextBefore) || null;
+    log.loaded = true;
+    log.failed = false;
+    return true;
+  } catch (err) {
+    if (err.status === 404) { enterLocalSharedMode(); return true; }
+    console.error('Loading moderation log failed:', err);
+    log.failed = true;
+    if (more && err.status !== 401) showToast("Couldn't load older log entries.", 'error');
+    return false;
+  } finally {
+    log.loading = false;
+    renderModerationAuditLog();
+  }
+}
+window.loadMoreModerationLog = () => loadModerationLog({ more: true });
+
 // Overview: only what the KPIs and the activity feed need. Counts come from
 // totals (page size 1 or aggregate endpoints), never from downloading whole tables.
 async function loadOverviewData() {
@@ -1227,7 +1514,10 @@ async function loadOverviewData() {
     apiFetch('/contacts/counselor?page=1&limit=50'),
     apiFetch('/contacts/university?page=1&limit=50'),
     apiFetch(`/v1/admin/calendar?startDate=${encodeURIComponent(startOfToday())}&endDate=${encodeURIComponent(startOfTomorrow())}&limit=200`),
-    apiFetch('/contacts/general?page=1&limit=50&type=inquiries')
+    apiFetch('/contacts/general?page=1&limit=50&type=inquiries'),
+    // Pending counts depend on the stored stages; a failure only makes them approximate.
+    loadSharedStatuses('university'),
+    loadSharedStatuses('general')
   ]);
 
   if (metricsData) state.metrics = metricsData;
@@ -1265,7 +1555,7 @@ async function loadOverviewData() {
   // Both endpoints return { requests, total, page, limit }.
   if (counsContacts) {
     const rows = counsContacts.requests || [];
-    const fresh = rows.filter(c => (c.stage || state.counselorStages?.[c.id] || 'NEW_APPLICATION') === 'NEW_APPLICATION');
+    const fresh = rows.filter(c => (c.stage || 'NEW_APPLICATION') === 'NEW_APPLICATION');
     const awaiting = metaTotal(underReview) || 0; // finished profiles waiting for approval
     state.overviewCounts.counselorApps = {
       total: counsContacts.total || 0,
@@ -3251,8 +3541,12 @@ function closeAssessmentModal() {
 // --- INQUIRIES MANAGEMENT (FETCH & RENDER) ---
 
 async function fetchUniversityContacts() {
-  const data = await apiFetch(`/contacts/university?page=${pagState.universityContacts.page}&limit=${pagState.universityContacts.pageSize}`);
-  if (!data || !data.requests) return false;
+  const [data, stagesOk] = await Promise.all([
+    apiFetch(`/contacts/university?page=${pagState.universityContacts.page}&limit=${pagState.universityContacts.pageSize}`),
+    loadSharedStatuses('university')
+  ]);
+  // Without the stored stages every lead would look "New", so treat that as a failed load.
+  if (!data || !data.requests || !stagesOk) return false;
   state.universityContacts = data.requests;
   renderUniversityContacts(data.total);
 }
@@ -3345,7 +3639,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
       <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${formatDateString(item.createdAt)}</span></td>
       <td class="text-right">
         <div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
-          <button class="btn-view-details" onclick="openInquiryDetails('university', '${item.id}')" title="View Application Details">
+          <button class="btn-view-details" onclick="openInquiryDetails('university', ${escapeHtml(JSON.stringify(item.id))})" title="View Application Details">
             <i class="bx bx-show"></i> Details
           </button>
           <a href="mailto:${escapeHtml(item.email)}?subject=WellMindly%20Campus%20Partnership%20Discussion" class="btn-view-details" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" title="Send Direct Outreach Email">
@@ -3475,7 +3769,7 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
 
     if (!matchesSearch) return false;
 
-    const itemStage = item.stage || state.counselorStages?.[item.id] || 'NEW_APPLICATION';
+    const itemStage = item.stage || 'NEW_APPLICATION';
 
     if (cat === 'STAGE_NEW') return itemStage === 'NEW_APPLICATION';
     if (cat === 'STAGE_DOCS') return itemStage === 'DOCS_REQUESTED';
@@ -3613,13 +3907,14 @@ async function fetchGeneralContacts() {
   try {
     const audience = currentSubTab === 'newsletter' ? (state.newsletterAudience || '') : '';
     const audienceParam = audience ? `&audience=${encodeURIComponent(audience)}` : '';
-    const [inqRes, newsRes, currentData, summary] = await Promise.all([
+    const [inqRes, newsRes, currentData, summary, statusOk] = await Promise.all([
       apiFetch('/contacts/general?page=1&limit=1&type=inquiries'),
       apiFetch('/contacts/general?page=1&limit=1&type=newsletter'),
       apiFetch(`/contacts/general?page=${page}&limit=${limit}&type=${currentSubTab}${audienceParam}`),
       currentSubTab === 'newsletter'
         ? apiFetch('/contacts/general/newsletter/summary').catch(() => null)
-        : Promise.resolve(null)
+        : Promise.resolve(null),
+      currentSubTab === 'newsletter' ? Promise.resolve(true) : loadSharedStatuses('general')
     ]);
     state.newsletterSummary = summary && summary.counts ? summary.counts : null;
 
@@ -3630,7 +3925,7 @@ async function fetchGeneralContacts() {
       state.contactsNewsletterTotal = newsRes.total;
     }
 
-    if (!currentData || !currentData.contacts) return false;
+    if (!currentData || !currentData.contacts || !statusOk) return false;
     state.generalContacts = currentData.contacts;
     renderGeneralContacts(currentData.total);
   } catch (err) {
@@ -3943,10 +4238,10 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
         <td><span class="cell-date">${formatDateString(item.createdAt)}</span></td>
         <td class="text-right">
           <div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
-            <button class="btn-view-details" onclick="openInquiryDetails('general', '${item.id}')" title="Inspect Full Inquiry">
+            <button class="btn-view-details" onclick="openInquiryDetails('general', ${escapeHtml(JSON.stringify(item.id))})" title="Inspect Full Inquiry">
               <i class="bx bx-show"></i> View
             </button>
-            <button class="btn-view-details" onclick="toggleGeneralInquiryStatus('${item.id}')" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34d399;" title="Toggle Resolved State" aria-label="Mark inquiry resolved or pending">
+            <button class="btn-view-details" onclick="toggleGeneralInquiryStatus(${escapeHtml(JSON.stringify(item.id))}, this)" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34d399;" title="Toggle Resolved State" aria-label="Mark inquiry resolved or pending">
               <i class="bx bx-check"></i>
             </button>
             <a href="mailto:${escapeHtml(item.email)}?subject=Re:%20${encodeURIComponent(item.subject || 'WellMindly Support Inquiry')}" class="btn-view-details" style="background: rgba(99, 102, 241, 0.15); border-color: rgba(99, 102, 241, 0.3); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center;" title="Direct Email Reply" aria-label="Reply by email">
@@ -4052,13 +4347,22 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
   }
 }
 
-window.toggleGeneralInquiryStatus = function(inquiryId) {
-  const current = state.generalContactStatus[inquiryId] || 'PENDING_REPLY';
-  const next = current === 'RESOLVED' ? 'PENDING_REPLY' : 'RESOLVED';
-  state.generalContactStatus[inquiryId] = next;
-  localStorage.setItem('wellmindly_general_contact_status', JSON.stringify(state.generalContactStatus));
-  showToast(`Inquiry marked as ${next === 'RESOLVED' ? 'Resolved' : 'Pending Reply'}.`, 'success');
-  renderGeneralContacts();
+const savingStatus = new Set();
+window.toggleGeneralInquiryStatus = async function(inquiryId, btn) {
+  if (savingStatus.has(`general:${inquiryId}`)) return;
+  savingStatus.add(`general:${inquiryId}`);
+  if (btn) btn.disabled = true;
+  try {
+    const current = state.generalContactStatus[inquiryId] || 'PENDING_REPLY';
+    const next = current === 'RESOLVED' ? 'PENDING_REPLY' : 'RESOLVED';
+    const result = await saveContactStatus('general', inquiryId, next, generalStatusLabel);
+    if (result === 'saved') showToast(`Inquiry marked as ${generalStatusLabel(next)}.`, 'success');
+  } finally {
+    savingStatus.delete(`general:${inquiryId}`);
+    if (btn) btn.disabled = false;
+    loadedTabs.delete('overview');
+    renderGeneralContacts();
+  }
 };
 
 function openInquiryDetails(type, id) {
@@ -4140,7 +4444,7 @@ function openInquiryDetails(type, id) {
         <span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.05em;">
           <i class='bx bx-git-commit text-teal'></i> Partnership Pipeline Stage
         </span>
-        <select onchange="updateUniversityStage('${item.id}', this.value)" class="form-select" style="padding: 6px 12px; font-size: 12px; width: auto;">
+        <select onchange="updateUniversityStage(${escapeHtml(JSON.stringify(item.id))}, this.value, this)" class="form-select" aria-label="Partnership stage" style="padding: 6px 12px; font-size: 12px; width: auto;">
           <option value="NEW" ${currentStage === 'NEW' ? 'selected' : ''}>🔵 New Inquiry</option>
           <option value="CONTACTED" ${currentStage === 'CONTACTED' ? 'selected' : ''}>🟡 Contacted / Discovery</option>
           <option value="DEMO_SCHEDULED" ${currentStage === 'DEMO_SCHEDULED' ? 'selected' : ''}>🟣 Demo Scheduled</option>
@@ -4154,9 +4458,16 @@ function openInquiryDetails(type, id) {
         <div style="flex: 1; height: 4px; border-radius: 2px; background: ${currentStage === 'PARTNERED' ? '#10b981' : 'rgba(255,255,255,0.1)'};"></div>
       </div>
     `;
+    const stageMeta = shared.meta.university[item.id];
+    if (stageMeta && stageMeta.updatedAt) {
+      const by = document.createElement('div');
+      by.className = 'shared-meta-line';
+      by.textContent = `Last changed ${formatDateTime(stageMeta.updatedAt)} by ${describeActor(stageMeta.updatedBy)}`;
+      stageBox.appendChild(by);
+    }
     container.appendChild(stageBox);
   } else if (type === 'counselor') {
-    const currentStage = item.stage || state.counselorStages?.[item.id] || 'NEW_APPLICATION';
+    const currentStage = item.stage || 'NEW_APPLICATION';
     const stageBox = document.createElement('div');
     stageBox.className = 'glass-card';
     stageBox.style.padding = '16px';
@@ -4260,26 +4571,14 @@ function openInquiryDetails(type, id) {
     notesBox.style.borderTop = '1px solid rgba(255,255,255,0.08)';
     notesBox.style.paddingTop = '16px';
 
-    const existingNotes = state.universityNotes[item.id] || [];
-    const notesListHtml = existingNotes.length === 0
-      ? `<div style="font-size: 11.5px; color: rgba(255,255,255,0.4); padding: 8px 0;">No administrator notes logged yet.</div>`
-      : existingNotes.map(n => `
-          <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 8px 12px; border-radius: 6px; margin-bottom: 6px;">
-            <div style="font-size: 12px; color: white;">${escapeHtml(n.text)}</div>
-            <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 4px;">${formatDateString(n.timestamp)} by ${escapeHtml(n.author || 'Admin')}</div>
-          </div>
-        `).join('');
-
     notesBox.innerHTML = `
       <div style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.5); text-transform: uppercase; margin-bottom: 8px;">
         <i class='bx bx-note text-plum'></i> Internal Communication & Strategy Notes
       </div>
-      <div style="max-height: 140px; overflow-y: auto; margin-bottom: 10px;">
-        ${notesListHtml}
-      </div>
-      <div style="display: flex; gap: 8px;">
-        <input type="text" id="input-new-uni-note" placeholder="Add internal partnership note..." style="flex: 1; padding: 8px 12px; font-size: 12px; border-radius: 6px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: white;" />
-        <button class="btn-primary small" onclick="submitUniversityNote('${item.id}')" style="padding: 6px 12px; font-size: 11px;">Add Note</button>
+      <div id="uni-notes-list" aria-live="polite" style="max-height: 180px; overflow-y: auto; margin-bottom: 10px;"></div>
+      <div class="uni-note-form">
+        <input type="text" id="input-new-uni-note" maxlength="${NOTE_MAX_LENGTH}" aria-label="New internal note" placeholder="Add internal partnership note..." style="flex: 1; min-width: 0; padding: 8px 12px; font-size: 12px; border-radius: 6px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: white;" />
+        <button type="button" id="btn-add-uni-note" class="btn-primary small" onclick="submitUniversityNote(${escapeHtml(JSON.stringify(item.id))})" style="padding: 6px 12px; font-size: 11px;">Add Note</button>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
         <a href="mailto:${escapeHtml(item.email)}?subject=WellMindly%20Campus%20Partnership%20Discussion" class="btn-primary" style="padding: 8px 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px;">
@@ -4288,6 +4587,11 @@ function openInquiryDetails(type, id) {
       </div>
     `;
     container.appendChild(notesBox);
+    const noteInput = notesBox.querySelector('#input-new-uni-note');
+    if (noteInput) noteInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); window.submitUniversityNote(item.id); }
+    });
+    loadUniversityNotes(item.id);
   } else if (type === 'counselor') {
     const actionsBox = document.createElement('div');
     actionsBox.style.display = 'flex';
@@ -4317,46 +4621,120 @@ function openInquiryDetails(type, id) {
   document.getElementById('modal-inquiry').classList.remove('hidden');
 }
 
-// Update University Partnership Stage
-window.updateUniversityStage = function(inquiryId, newStage) {
-  state.universityStages[inquiryId] = newStage;
-  localStorage.setItem('wellmindly_university_stages', JSON.stringify(state.universityStages));
-  showToast(`Partnership stage updated to "${newStage}".`, 'success');
-  renderUniversityContacts();
+// Update University Partnership Stage (shared; see saveContactStatus for 409 handling)
+window.updateUniversityStage = async function(inquiryId, newStage, selectEl) {
+  if (savingStatus.has(`university:${inquiryId}`)) return;
+  savingStatus.add(`university:${inquiryId}`);
+  if (selectEl) selectEl.disabled = true;
+  let result = 'failed';
+  try {
+    result = await saveContactStatus('university', inquiryId, newStage, universityStageLabel);
+    if (result === 'saved') showToast(`Partnership stage updated to "${universityStageLabel(newStage)}".`, 'success');
+  } finally {
+    savingStatus.delete(`university:${inquiryId}`);
+    if (selectEl) selectEl.disabled = false;
+    loadedTabs.delete('overview');
+    renderUniversityContacts();
+    // Re-render the open modal so the selector shows what is really stored.
+    const modal = document.getElementById('modal-inquiry');
+    if (modal && !modal.classList.contains('hidden')) openInquiryDetails('university', inquiryId);
+  }
+  return result;
 };
 
-// Update Counselor Onboarding Stage
-window.updateCounselorStage = function(inquiryId, newStage) {
-  state.counselorStages[inquiryId] = newStage;
-  localStorage.setItem('wellmindly_counselor_stages', JSON.stringify(state.counselorStages));
-  const c = state.counselorContacts.find(x => x.id === inquiryId);
-  if (c) {
-    c.stage = newStage;
-    c.stageUpdatedAt = new Date().toISOString();
+// Internal notes on a partnership lead: newest first, with author and time.
+function universityNotesFor(inquiryId) {
+  if (isLocalSharedMode()) {
+    return (state.universityNotes[inquiryId] || []).map(n => ({ text: n.text, who: n.author || 'Admin', when: n.timestamp }));
   }
-  showToast(`Counselor onboarding stage updated to "${newStage}".`, 'success');
-  renderCounselorContacts();
-};
+  return (shared.notes[inquiryId] || []).map(n => ({
+    text: n.text,
+    who: n.author ? describeActor(n.author) : 'Imported from an admin browser',
+    when: n.createdAt
+  }));
+}
+
+function renderUniversityNotesList(inquiryId, { loading = false, failed = false } = {}) {
+  const box = document.getElementById('uni-notes-list');
+  if (!box) return;
+  const muted = text => `<div style="font-size: 11.5px; color: rgba(255,255,255,0.45); padding: 8px 0;">${escapeHtml(text)}</div>`;
+  if (loading) { box.innerHTML = muted('Loading notes...'); return; }
+  if (failed) {
+    box.innerHTML = `<div style="font-size: 11.5px; color: #f87171; padding: 8px 0;">Couldn't load notes. <button type="button" class="btn-link-quiet" data-retry-notes style="background: none; border: none; color: #fca5a5; text-decoration: underline; cursor: pointer; padding: 0; font-size: 11.5px;">Retry</button></div>`;
+    const retry = box.querySelector('[data-retry-notes]');
+    if (retry) retry.addEventListener('click', () => loadUniversityNotes(inquiryId));
+    return;
+  }
+  const notes = universityNotesFor(inquiryId);
+  if (notes.length === 0) { box.innerHTML = muted('No administrator notes logged yet.'); return; }
+  box.innerHTML = notes.map(n => `
+    <div class="uni-note">
+      <div class="uni-note-text">${escapeHtml(n.text)}</div>
+      <div class="uni-note-meta">${escapeHtml(n.who)}${n.when ? ` · <time datetime="${escapeHtml(n.when)}">${escapeHtml(formatDateTime(n.when))}</time>` : ''}</div>
+    </div>
+  `).join('');
+}
+
+async function loadUniversityNotes(inquiryId) {
+  await startSharedImport();
+  if (isLocalSharedMode()) { renderUniversityNotesList(inquiryId); return; }
+  renderUniversityNotesList(inquiryId, { loading: !shared.notes[inquiryId] });
+  try {
+    const res = await apiRequest(`/admin/shared/contact-notes/university/${encodeURIComponent(inquiryId)}`);
+    markSharedServerMode();
+    shared.notes[inquiryId] = Array.isArray(res && res.notes) ? res.notes : [];
+    renderUniversityNotesList(inquiryId);
+  } catch (err) {
+    if (err.status === 404) { enterLocalSharedMode(); renderUniversityNotesList(inquiryId); return; }
+    console.error('Loading notes failed:', err);
+    renderUniversityNotesList(inquiryId, { failed: true });
+  }
+}
 
 // Add Note to University Inquiry
-window.submitUniversityNote = function(inquiryId) {
+let savingNote = false;
+window.submitUniversityNote = async function(inquiryId) {
   const input = document.getElementById('input-new-uni-note');
+  const btn = document.getElementById('btn-add-uni-note');
   const text = input?.value?.trim();
-  if (!text) return;
-
-  if (!state.universityNotes[inquiryId]) {
-    state.universityNotes[inquiryId] = [];
+  if (!text || savingNote) return;
+  if (text.length > NOTE_MAX_LENGTH) {
+    showToast(`A note can be at most ${NOTE_MAX_LENGTH} characters.`, 'warning');
+    return;
   }
 
-  state.universityNotes[inquiryId].unshift({
-    text,
-    author: 'Admin',
-    timestamp: new Date().toISOString()
-  });
+  if (isLocalSharedMode()) {
+    if (!state.universityNotes[inquiryId]) state.universityNotes[inquiryId] = [];
+    state.universityNotes[inquiryId].unshift({ text, author: 'Admin', timestamp: new Date().toISOString() });
+    writeLocalJSON(LEGACY_SHARED_KEYS.universityNotes, state.universityNotes);
+    if (input) input.value = '';
+    showToast('Note saved in this browser only.', 'success');
+    renderUniversityNotesList(inquiryId);
+    return;
+  }
 
-  localStorage.setItem('wellmindly_university_notes', JSON.stringify(state.universityNotes));
-  showToast('Internal note saved.', 'success');
-  openInquiryDetails('university', inquiryId);
+  savingNote = true;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiRequest(`/admin/shared/contact-notes/university/${encodeURIComponent(inquiryId)}`, {
+      method: 'POST',
+      body: JSON.stringify({ text })
+    });
+    if (res && res.note) shared.notes[inquiryId] = [res.note, ...(shared.notes[inquiryId] || [])];
+    if (input) input.value = '';
+    showToast('Internal note saved.', 'success');
+    renderUniversityNotesList(inquiryId);
+  } catch (err) {
+    if (err.status === 404) {
+      enterLocalSharedMode();
+      savingNote = false;
+      return window.submitUniversityNote(inquiryId);
+    }
+    if (err.status !== 401) showToast(`Note not saved: ${err.message || 'unknown error'}`, 'error', 6000);
+  } finally {
+    savingNote = false;
+    if (btn) btn.disabled = false;
+  }
 };
 
 // ── DUAL FEEDBACK ANALYTICS & CLINICAL MATRIX ──────────────────────────
@@ -4592,9 +4970,10 @@ async function fetchTalkModerationData() {
   if (rooms) state.talkRooms = rooms;
 
   // A failed request must never look like an empty queue.
+  // The log loads on its own; a failure shows inside the log table, not as a failed tab.
+  loadModerationLog();
   if (!modData) {
     renderFlaggedQueueError();
-    renderModerationAuditLog();
     return false;
   }
 
@@ -4603,7 +4982,6 @@ async function fetchTalkModerationData() {
     replies: modData.flaggedReplies || modData.replies || []
   };
   renderFlaggedQueue();
-  renderModerationAuditLog();
   return true;
 }
 
@@ -4940,18 +5318,21 @@ window.resolveModeration = async function(type, itemId, action, contentExcerpt =
         failure = err;
       }
       if (res && res.success) {
-        // Append to local audit history log
-        const auditEntry = {
-          id: 'aud_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-          itemType: type.toUpperCase(),
-          contentExcerpt: (contentExcerpt || 'Flagged peer contribution').slice(0, 80) + '...',
-          action: action === 'approve' ? 'Approved (Restored)' : 'Rejected (Muted)',
-          note: action === 'approve' ? 'Content verified safe by moderator.' : 'Content violates community support standards.',
-          resolvedAt: new Date().toISOString()
-        };
-        state.moderationAuditLog.unshift(auditEntry);
-        if (state.moderationAuditLog.length > 50) state.moderationAuditLog.pop();
-        localStorage.setItem('wellmindly_moderation_audit_log', JSON.stringify(state.moderationAuditLog));
+        // The server records resolutions in the shared log. Only an older backend
+        // (no shared log) still needs the browser copy.
+        if (isLocalSharedMode()) {
+          const auditEntry = {
+            id: 'aud_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+            itemType: type.toUpperCase(),
+            contentExcerpt: (contentExcerpt || 'Flagged peer contribution').slice(0, 80) + '...',
+            action: action === 'approve' ? 'Approved (Restored)' : 'Rejected (Muted)',
+            note: action === 'approve' ? 'Content verified safe by moderator.' : 'Content violates community support standards.',
+            resolvedAt: new Date().toISOString()
+          };
+          state.moderationAuditLog.unshift(auditEntry);
+          if (state.moderationAuditLog.length > 50) state.moderationAuditLog.pop();
+          writeLocalJSON(LEGACY_SHARED_KEYS.moderationAuditLog, state.moderationAuditLog);
+        }
 
         showToast(`Flag resolved: Content ${action === 'approve' ? 'approved' : 'rejected'}.`, 'success');
         // Drop the row now so the next item is in reach; the refetch below confirms it.
@@ -5024,6 +5405,7 @@ window.escalateModeration = async function(type, itemId, level, contentExcerpt =
   showToast('Escalated \u2014 the team has been emailed', 'success', 5000);
   const box = document.getElementById(`esc-history-${itemId}`);
   if (box) loadEscalationHistory(itemId, true);
+  loadModerationLog(); // the server appended an ESCALATE_* entry
 };
 
 // Escalation history for one post, from the audit log. Everything is escaped.
@@ -5061,46 +5443,110 @@ window.toggleEscalationHistory = function(itemId) {
   else box.classList.add('hidden');
 };
 
-// Render Moderation Audit History Log
+const MODERATION_BADGE_STYLES = {
+  APPROVE: 'background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 700;',
+  REJECT: 'background: rgba(239, 68, 68, 0.15); color: #f87171; font-weight: 700;',
+  DELETE: 'background: rgba(239, 68, 68, 0.15); color: #f87171; font-weight: 700;',
+  ESCALATE_COUNSELOR: 'background: rgba(122, 91, 147, 0.2); color: #c084fc; font-weight: 700;',
+  ESCALATE_CRISIS: 'background: rgba(220, 38, 38, 0.3); color: #fca5a5; font-weight: 700; border: 1px solid rgba(220,38,38,0.6);'
+};
+const MODERATION_BADGE_ICONS = { ESCALATE_COUNSELOR: 'bx-user-voice', ESCALATE_CRISIS: 'bx-shield-quarter' };
+
+function moderationActionBadge(action, label) {
+  const style = MODERATION_BADGE_STYLES[action] || MODERATION_BADGE_STYLES.ESCALATE_CRISIS;
+  const icon = MODERATION_BADGE_ICONS[action];
+  return `<span class="badge-role" style="${style}">${icon ? `<i class='bx ${icon}'></i> ` : ''}${escapeHtml(label)}</span>`;
+}
+
+// Old browser-log labels ("Approved (Restored)") to the server's action names.
+function legacyModerationAction(label) {
+  const l = String(label || '');
+  if (l.includes('Approved')) return 'APPROVE';
+  if (l.includes('Rejected')) return 'REJECT';
+  if (l.includes('Deleted')) return 'DELETE';
+  if (l.includes('Counselor')) return 'ESCALATE_COUNSELOR';
+  return 'ESCALATE_CRISIS';
+}
+
+function moderationLogMessageRow(text, color = 'rgba(255,255,255,0.4)') {
+  return `<tr><td colspan="5" class="text-center py-20 text-secondary" style="padding: 24px; font-size: 12px; color: ${color};">${escapeHtml(text)}</td></tr>`;
+}
+
+function renderModerationLoadMore() {
+  const more = document.getElementById('moderation-audit-log-more');
+  if (!more) return;
+  const log = shared.modLog;
+  const show = !isLocalSharedMode() && log.loaded && Boolean(log.nextBefore);
+  more.classList.toggle('hidden', !show);
+  const btn = more.querySelector('button');
+  if (btn) {
+    btn.disabled = log.loading;
+    btn.textContent = log.loading ? 'Loading...' : 'Show older entries';
+  }
+}
+
+// Render Moderation Audit History Log (every value escaped)
 function renderModerationAuditLog() {
   const tbody = document.getElementById('moderation-audit-log-body');
   if (!tbody) return;
+  renderModerationLoadMore();
 
-  const logs = state.moderationAuditLog || [];
-  if (logs.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-20 text-secondary" style="padding: 24px; font-size: 12px; color: rgba(255,255,255,0.4);">No moderation interventions recorded in this session.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = logs.map(log => {
-    let actionBadge = '';
-    if (log.action.includes('Approved')) {
-      actionBadge = `<span class="badge-role" style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 700;">${escapeHtml(log.action)}</span>`;
-    } else if (log.action.includes('Rejected')) {
-      actionBadge = `<span class="badge-role" style="background: rgba(239, 68, 68, 0.15); color: #f87171; font-weight: 700;">${escapeHtml(log.action)}</span>`;
-    } else if (log.action.includes('Counselor')) {
-      actionBadge = `<span class="badge-role" style="background: rgba(122, 91, 147, 0.2); color: #c084fc; font-weight: 700;"><i class='bx bx-user-voice'></i> ${escapeHtml(log.action)}</span>`;
-    } else {
-      actionBadge = `<span class="badge-role" style="background: rgba(220, 38, 38, 0.3); color: #fca5a5; font-weight: 700; border: 1px solid rgba(220,38,38,0.6);"><i class='bx bx-shield-quarter'></i> ${escapeHtml(log.action)}</span>`;
+  if (isLocalSharedMode()) {
+    const logs = state.moderationAuditLog || [];
+    if (logs.length === 0) {
+      tbody.innerHTML = moderationLogMessageRow('No moderation interventions recorded in this browser.');
+      return;
     }
-
-    return `
+    tbody.innerHTML = logs.map(log => `
       <tr>
         <td><strong style="color: white; font-size: 11px;">${escapeHtml(log.itemType)}</strong></td>
         <td><span style="color: #cbd5e1; font-size: 12px;">${escapeHtml(log.contentExcerpt)}</span></td>
-        <td>${actionBadge}</td>
+        <td>${moderationActionBadge(legacyModerationAction(log.action), log.action)}</td>
         <td><span style="color: rgba(255,255,255,0.6); font-size: 11.5px;">${escapeHtml(log.note)}</span></td>
-        <td><span style="color: rgba(255,255,255,0.4); font-size: 11px;">${formatDateString(log.resolvedAt)} ${new Date(log.resolvedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></td>
+        <td><span style="color: rgba(255,255,255,0.4); font-size: 11px;">This browser<br>${escapeHtml(formatDateTime(log.resolvedAt))}</span></td>
+      </tr>
+    `).join('');
+    return;
+  }
+
+  const log = shared.modLog;
+  if (!log.loaded) {
+    tbody.innerHTML = log.failed
+      ? moderationLogMessageRow("Couldn't load the moderation log. Use Refresh to try again.", '#f87171')
+      : moderationLogMessageRow('Loading moderation log...');
+    return;
+  }
+  if (log.entries.length === 0) {
+    tbody.innerHTML = moderationLogMessageRow('No moderation actions recorded yet.');
+    return;
+  }
+  tbody.innerHTML = log.entries.map(e => {
+    const label = MODERATION_ACTION_LABELS[e.action] || String(e.action || 'Unknown');
+    const item = e.itemId
+      ? `<code style="color: #cbd5e1; font-size: 11px; word-break: break-all;">${escapeHtml(e.itemId)}</code>`
+      : `<span style="color: rgba(255,255,255,0.45); font-size: 11.5px;">${e.source === 'IMPORT' ? 'Imported from an admin browser' : 'Not recorded'}</span>`;
+    const who = e.source === 'IMPORT' && !e.actor ? 'Imported' : describeActor(e.actor, 'Unknown admin');
+    return `
+      <tr>
+        <td><strong style="color: white; font-size: 11px;">${escapeHtml(e.itemType)}</strong></td>
+        <td>${item}</td>
+        <td>${moderationActionBadge(e.action, label)}</td>
+        <td>${e.hasNote === true
+          ? `<span style="color: rgba(255,255,255,0.7); font-size: 11.5px;" title="The note text is kept in the escalation history, not in this log"><i class='bx bx-note'></i> Note recorded</span>`
+          : '<span style="color: rgba(255,255,255,0.3); font-size: 11.5px;">\u2014</span>'}</td>
+        <td><span style="color: rgba(255,255,255,0.75); font-size: 11.5px;">${escapeHtml(who)}</span><br><span style="color: rgba(255,255,255,0.4); font-size: 11px;">${escapeHtml(formatDateTime(e.createdAt))}</span></td>
       </tr>
     `;
   }).join('');
 }
 
-// Clear Session Audit Log
+// Clear the browser copy of the log. Only offered on an older backend; the
+// shared server log is append-only and cannot be cleared.
 window.clearLocalAuditLog = async function() {
+  if (!isLocalSharedMode()) return;
   if (await confirmDialog({ title: 'Clear this log?', message: 'This deletes the moderation history stored in this browser. It cannot be undone and is not kept anywhere else. Escalations are still recorded on the server.', confirmText: 'Clear log', danger: true, icon: 'bx-eraser' })) {
     state.moderationAuditLog = [];
-    localStorage.removeItem('wellmindly_moderation_audit_log');
+    try { localStorage.removeItem(LEGACY_SHARED_KEYS.moderationAuditLog); } catch { /* blocked */ }
     renderModerationAuditLog();
     showToast('Moderation audit log reset.', 'info');
   }
@@ -6891,7 +7337,7 @@ window.exportCounselorApplicationsCSV = async function() {
     }
   }
   const rows = (list || []).map(c => {
-    const stage = c.stage || state.counselorStages?.[c.id] || 'NEW_APPLICATION';
+    const stage = c.stage || 'NEW_APPLICATION';
     return [
       c.id,
       c.name || '',
