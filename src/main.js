@@ -831,15 +831,8 @@ function setupEventHandlers() {
     btnSubmitCreateRoom.addEventListener('click', createTalkRoom);
   }
 
-  // Escape key closes modals
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      closeStudentModal();
-      closeAssessmentModal();
-      closeSurveyModal();
-      closeInquiryModal();
-    }
-  });
+  // Static modals (index.html): dialog semantics, focus in, Tab trap, Escape, focus back.
+  setupStaticModals();
 
   // Global window exposure for dynamic HTML bindings
   window.closeStudentModal = closeStudentModal;
@@ -2185,7 +2178,7 @@ function renderStudentsTable() {
       <td>${riskPillHtml}</td>
       <td><span class="text-secondary" style="font-size: 12px;">${joinedDate}</span></td>
       <td class="text-right">
-        <button class="btn-view-details" onclick="openStudentDetails('${student.id}')">
+        <button class="btn-view-details" onclick="openStudentDetails(${jsArg(student.id)})">
           <i class="bx bx-user"></i> View Profile
         </button>
       </td>
@@ -2203,7 +2196,7 @@ function renderStudentsTable() {
 async function openStudentDetails(studentId) {
   showToast('Loading student profile...', 'info', 1500);
 
-  const res = await apiFetch(`/admin/students/${studentId}`);
+  const res = await apiFetch(`/admin/students/${encodeURIComponent(studentId)}`);
   if (!res) {
     showToast('Failed to retrieve student profile records', 'error');
     return;
@@ -2407,7 +2400,7 @@ function renderStudentDossierQuizzes(student) {
 
   if (pageItems.length === 0) {
     container.innerHTML = `
-      <div style="text-align:center; padding: 24px; color: rgba(255,255,255,0.4); font-size: 12px;">
+      <div style="text-align:center; padding: 24px; color: rgba(255,255,255,0.5); font-size: 12px;">
         <i class="bx bx-book-content" style="font-size: 24px; display:block; margin-bottom: 6px; color: var(--color-plum);"></i>
         No screening assessment submissions found.
       </div>
@@ -2566,7 +2559,7 @@ function renderPaginationControls(elementId, currentPage, totalPages, onPageChan
     if (p === '...') {
       const ellipsis = document.createElement('span');
       ellipsis.className = 'btn-page-ellipsis';
-      ellipsis.style.cssText = 'padding: 0 6px; display: inline-flex; align-items: center; color: rgba(255,255,255,0.4); font-size: 13px;';
+      ellipsis.style.cssText = 'padding: 0 6px; display: inline-flex; align-items: center; color: rgba(255,255,255,0.5); font-size: 13px;';
       ellipsis.textContent = '...';
       container.appendChild(ellipsis);
     } else {
@@ -2690,7 +2683,7 @@ function createQuizCardHtml(quiz) {
   const badgeStyle = getQuizCategoryStyle(quiz.category);
 
   return `
-    <div class="quiz-card" id="quiz-card-${quiz.id}">
+    <div class="quiz-card" id="quiz-card-${escapeHtml(quiz.id)}">
       <div class="quiz-card-header">
         <span class="quiz-category-badge" style="${badgeStyle}">${escapeHtml(quiz.category || 'General Assessment')}</span>
         <span style="font-size: 11px; color: hsl(var(--text-muted)); display: flex; align-items: center; gap: 4px;">
@@ -2923,7 +2916,7 @@ function renderFeedbackList() {
   if (pageItems.length === 0) {
     listEl.innerHTML = `
       <tr>
-        <td colspan="7" style="text-align: center; padding: 36px; color: rgba(255, 255, 255, 0.4)">
+        <td colspan="7" style="text-align: center; padding: 36px; color: rgba(255, 255, 255, 0.5)">
           <i class="bx bx-message-square-detail" style="font-size: 28px; margin-bottom: 8px; display: block; color: hsl(var(--primary-teal));"></i>
           No feedback responses match the active search and filter criteria.
         </td>
@@ -3005,7 +2998,7 @@ function renderFeedbackList() {
           </div>
           <div>
             <div style="font-weight: 700; color: white; font-size: 13px;">${escapeHtml(studentName)}</div>
-            <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(studentEmail)}</div>
+            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(studentEmail)}</div>
           </div>
         </div>
       </td>
@@ -3015,7 +3008,7 @@ function renderFeedbackList() {
       <td>${isLegacy ? `<span class="status-chip indigo">${escapeHtml(survey.q4 || 'General')}</span>` : dash}</td>
       <td><p style="font-size: 12px; color: #cbd5e1; margin: 0; max-width: 240px; line-height: 1.4;">${shortQ1}</p></td>
       <td class="text-right">
-        <button class="btn-view-details" onclick="openSurveyModal('${escapeHtml(String(fb.id))}')" title="Inspect feedback details">
+        <button class="btn-view-details" onclick="openSurveyModal(${jsArg(fb.id)})" title="Inspect feedback details">
           <i class="bx bx-detail"></i> Inspect
         </button>
       </td>
@@ -3234,7 +3227,7 @@ function renderQuizSubmissionsTable() {
   if (pageItems.length === 0) {
     listEl.innerHTML = `
       <tr>
-        <td colspan="5" style="text-align: center; padding: 24px; color: rgba(255, 255, 255, 0.4)">
+        <td colspan="5" style="text-align: center; padding: 24px; color: rgba(255, 255, 255, 0.5)">
           <i class="bx bx-notepad" style="font-size: 24px; margin-bottom: 8px; display: block"></i>
           No submissions match your search or filters.
         </td>
@@ -3275,14 +3268,14 @@ function renderQuizSubmissionsTable() {
     row.innerHTML = `
       <td>
         <div style="font-weight: 700; color: white">${escapeHtml(studentName)}</div>
-        <div style="font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px">${escapeHtml(studentEmail)}</div>
+        <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 2px">${escapeHtml(studentEmail)}</div>
       </td>
       <td><span class="text-secondary">${date}</span></td>
       <td><strong>${escapeHtml(res.overallScore)} / ${escapeHtml(activeQuiz.maxScore)}</strong></td>
       <td><span ${colorStyle} style="font-weight: 600">${escapeHtml(classification)}</span></td>
       <td class="text-right">
         <!-- Re-use assessment details modal (passing full details since it parses correctly) -->
-        <button class="btn-view-details" onclick="openAssessmentSheetDirect('${res.id}')">
+        <button class="btn-view-details" onclick="openAssessmentSheetDirect(${jsArg(res.id)})">
           <i class="bx bx-file-find"></i> Review
         </button>
       </td>
@@ -3331,7 +3324,7 @@ async function openAssessmentSheet(resultId) {
 
   // If result or questions list is not complete, fetch single detailed record from backend
   if (!result || !result.quiz?.questions) {
-    const fetched = await apiFetch(`/admin/quiz-results/${resultId}`);
+    const fetched = await apiFetch(`/admin/quiz-results/${encodeURIComponent(resultId)}`);
     if (fetched && fetched.quizResult) {
       result = fetched.quizResult;
     }
@@ -3412,7 +3405,7 @@ async function openAssessmentSheet(resultId) {
   // Render Answers TABLE
   answersTableBody.innerHTML = '';
   if (!answers) {
-    answersTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:rgba(255,255,255,0.4)">No detailed answers saved in this result.</td></tr>';
+    answersTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:rgba(255,255,255,0.5)">No detailed answers saved in this result.</td></tr>';
     return;
   }
 
@@ -3615,7 +3608,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
   const displayItems = (q || filterStage) ? filtered.slice((config.page - 1) * config.pageSize, config.page * config.pageSize) : filtered;
 
   if (displayItems.length === 0) {
-    listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:36px; color: rgba(255,255,255,0.4);">No institutional partnership requests matching criteria.</td></tr>`;
+    listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:36px; color: rgba(255,255,255,0.5);">No institutional partnership requests matching criteria.</td></tr>`;
     renderPaginationControls('university-contact-pagination', config.page, totalPages, page => {
       pagState.universityContacts.page = page;
       fetchUniversityContacts();
@@ -3647,7 +3640,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
           </div>
           <div>
             <strong style="color: white; font-size: 13px;">${escapeHtml(item.universityName)}</strong>
-            <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(item.phone || 'Phone pending')}</div>
+            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(item.phone || 'Phone pending')}</div>
           </div>
         </div>
       </td>
@@ -3664,7 +3657,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
           <a href="mailto:${escapeHtml(item.email)}?subject=WellMindly%20Campus%20Partnership%20Discussion" class="btn-view-details" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" title="Send Direct Outreach Email">
             <i class="bx bx-envelope"></i> Email
           </a>
-          <button class="btn-view-details" onclick="deleteInquiry('university', '${item.id}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete Request" aria-label="Delete partnership request">
+          <button class="btn-view-details" onclick="deleteInquiry('university', ${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete Request" aria-label="Delete partnership request">
             <i class="bx bx-trash"></i>
           </button>
         </div>
@@ -3726,7 +3719,7 @@ function renderUnderReviewCounselors() {
             ${avatarHtml(c.avatarUrl, initials)}
             <div>
               <strong style="color: white; font-size: 13px;">${escapeHtml(name)}</strong>
-              <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(u.email || '')}</div>
+              <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(u.email || '')}</div>
             </div>
           </div>
         </td>
@@ -3814,7 +3807,7 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
   const displayItems = (q || cat) ? filtered.slice((config.page - 1) * config.pageSize, config.page * config.pageSize) : filtered;
 
   if (displayItems.length === 0) {
-    listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:36px; color: rgba(255,255,255,0.4);">No counselor applications matching filters.</td></tr>`;
+    listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:36px; color: rgba(255,255,255,0.5);">No counselor applications matching filters.</td></tr>`;
     renderPaginationControls('counselor-contact-pagination', config.page, totalPages, page => {
       pagState.counselorContacts.page = page;
       fetchCounselorContacts();
@@ -3828,7 +3821,7 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
     const stage = item.stage || 'NEW_APPLICATION';
     const isInvitation = item.source === 'invitation';
     const hasInvite = isInvitation || stage === 'INVITE_SENT' || stage === 'INVITE_EXPIRED' || Boolean(item.invitationId);
-    const sentLine = item.stageUpdatedAt ? `<span style="font-size: 9.5px; color: rgba(255,255,255,0.4);">Sent: ${formatDateString(item.stageUpdatedAt)}</span>` : '';
+    const sentLine = item.stageUpdatedAt ? `<span style="font-size: 9.5px; color: rgba(255,255,255,0.5);">Sent: ${formatDateString(item.stageUpdatedAt)}</span>` : '';
     const badge = (bg, color, border, icon, label) => `<span class="badge" style="font-size: 11px; background: ${bg}; color: ${color}; border: 1px solid ${border}; padding: 3px 8px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; width: fit-content;"><i class="bx ${icon}"></i> ${label}</span>`;
     let stageHtml;
     if (stage === 'DOCS_REQUESTED') {
@@ -3863,7 +3856,7 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
           ${avatarHtml(null, initials, { gradient: 'linear-gradient(135deg, hsl(var(--primary-plum)), #3b82f6)' })}
           <div>
             <strong style="color: white; font-size: 13px;">${escapeHtml(item.name)}</strong>
-            <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${isInvitation ? 'Direct invitation' : escapeHtml(item.phone || 'Phone pending')}</div>
+            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${isInvitation ? 'Direct invitation' : escapeHtml(item.phone || 'Phone pending')}</div>
           </div>
         </div>
       </td>
@@ -3878,17 +3871,17 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
       <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${formatDateString(item.createdAt)}</span></td>
       <td class="text-right">
         <div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
-          <button class="btn-view-details" onclick="openInquiryDetails('counselor', '${escapeHtml(item.id)}')" title="View details">
+          <button class="btn-view-details" onclick="openInquiryDetails('counselor', ${jsArg(item.id)})" title="View details">
             <i class="bx bx-show"></i> Details
           </button>
           ${item.conflictRole ? `
           <button class="btn-view-details" disabled aria-disabled="true" style="opacity: 0.45; cursor: not-allowed;" title="This email is already a ${escapeHtml(String(item.conflictRole).toLowerCase())} login, so it cannot also be a counselor login. Remove this row and invite them with a different email.">
             <i class="bx bx-send"></i> Invite
           </button>` : `
-          <button class="btn-view-details" onclick="approveCounselorApplication('${escapeHtml(item.id)}')" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #34d399;" title="${hasInvite ? 'Send a fresh setup link' : 'Approve & send invitation setup email'}">
+          <button class="btn-view-details" onclick="approveCounselorApplication(${jsArg(item.id)})" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #34d399;" title="${hasInvite ? 'Send a fresh setup link' : 'Approve & send invitation setup email'}">
             <i class="bx bx-send"></i> ${hasInvite ? 'Resend Invite' : 'Invite'}
           </button>`}
-          <button class="btn-view-details" onclick="removeCounselorApplicant('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="${isInvitation ? 'Revoke invitation and remove' : 'Remove from Counselor Applications'}" aria-label="${isInvitation ? 'Revoke and remove counselor invitation' : 'Remove counselor application'}">
+          <button class="btn-view-details" onclick="removeCounselorApplicant(${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="${isInvitation ? 'Revoke invitation and remove' : 'Remove from Counselor Applications'}" aria-label="${isInvitation ? 'Revoke and remove counselor invitation' : 'Remove counselor application'}">
             <i class="bx ${isInvitation ? 'bx-user-x' : 'bx-trash'}"></i>
           </button>
         </div>
@@ -4215,7 +4208,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
     const displayItems = (q || filterStatus) ? filtered.slice((config.page - 1) * config.pageSize, config.page * config.pageSize) : filtered;
 
     if (displayItems.length === 0) {
-      listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:48px 24px; color: rgba(255,255,255,0.4);"><i class='bx bx-check-circle' style='font-size: 32px; display: block; margin-bottom: 8px; color: #10b981;'></i>No active visitor support inquiries. All messages addressed.</td></tr>`;
+      listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:48px 24px; color: rgba(255,255,255,0.5);"><i class='bx bx-check-circle' style='font-size: 32px; display: block; margin-bottom: 8px; color: #10b981;'></i>No active visitor support inquiries. All messages addressed.</td></tr>`;
       renderPaginationControls('general-contact-pagination', config.page, totalPages, page => {
         pagState.generalContacts.page = page;
         fetchGeneralContacts();
@@ -4266,7 +4259,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
             <a href="mailto:${escapeHtml(item.email)}?subject=Re:%20${encodeURIComponent(item.subject || 'WellMindly Support Inquiry')}" class="btn-view-details" style="background: rgba(99, 102, 241, 0.15); border-color: rgba(99, 102, 241, 0.3); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center;" title="Direct Email Reply" aria-label="Reply by email">
               <i class="bx bx-reply"></i>
             </a>
-            <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444;" title="Delete Inquiry" aria-label="Delete inquiry">
+            <button class="btn-view-details" onclick="deleteInquiry('general', ${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444;" title="Delete Inquiry" aria-label="Delete inquiry">
               <i class="bx bx-trash"></i>
             </button>
           </div>
@@ -4325,7 +4318,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
     const displayItems = q ? filtered.slice((config.page - 1) * config.pageSize, config.page * config.pageSize) : filtered;
 
     if (displayItems.length === 0) {
-      listEl.innerHTML = `<tr><td colspan="6" class="text-secondary" style="text-align:center; padding:48px 24px; color: rgba(255,255,255,0.4);"><i class='bx bx-news' style='font-size: 32px; display: block; margin-bottom: 8px; color: #818cf8;'></i>No newsletter subscribers found.</td></tr>`;
+      listEl.innerHTML = `<tr><td colspan="6" class="text-secondary" style="text-align:center; padding:48px 24px; color: rgba(255,255,255,0.5);"><i class='bx bx-news' style='font-size: 32px; display: block; margin-bottom: 8px; color: #818cf8;'></i>No newsletter subscribers found.</td></tr>`;
       renderPaginationControls('general-contact-pagination', config.page, totalPages, page => {
         pagState.generalContacts.page = page;
         fetchGeneralContacts();
@@ -4339,7 +4332,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
 
       row.innerHTML = `
         <td style="text-align: center;">
-          <input type="checkbox" class="table-checkbox subscriber-check" value="${item.id}" onchange="toggleSelectSubscriber('${item.id}', this.checked)" />
+          <input type="checkbox" class="table-checkbox subscriber-check" value="${escapeHtml(item.id)}" onchange="toggleSelectSubscriber(${jsArg(item.id)}, this.checked)" />
         </td>
         <td>
           <div style="display: flex; align-items: center; gap: 8px;">
@@ -4351,7 +4344,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
         <td>${formatContactCategory(item.subject)}</td>
         <td><span class="cell-date">${formatDateString(item.createdAt)}</span></td>
         <td class="text-right">
-          <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444; padding: 5px 10px; font-size: 11.5px;" title="Remove Subscriber">
+          <button class="btn-view-details" onclick="deleteInquiry('general', ${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444; padding: 5px 10px; font-size: 11.5px;" title="Remove Subscriber">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
@@ -4508,7 +4501,7 @@ function openInquiryDetails(type, id) {
           <span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 6px;">
             <i class='bx bx-git-branch' style="color: ${stageColors[currentStage] || '#c084fc'};"></i> Onboarding Stage
           </span>
-          ${item.stageUpdatedAt ? `<span style="font-size: 10.5px; color: rgba(255,255,255,0.4);">Updated: ${formatDateString(item.stageUpdatedAt)}</span>` : ''}
+          ${item.stageUpdatedAt ? `<span style="font-size: 10.5px; color: rgba(255,255,255,0.5);">Updated: ${formatDateString(item.stageUpdatedAt)}</span>` : ''}
         </div>
         <span style="font-size: 12px; font-weight: 700; color: ${stageColors[currentStage] || '#c084fc'};" title="Updated automatically from invitations and account activation">${escapeHtml(item.stageLabel || currentStage)}</span>
       </div>
@@ -4526,7 +4519,7 @@ function openInquiryDetails(type, id) {
           <ul style="margin: 0; padding-left: 18px; font-size: 12px; color: #fde68a;">
             ${(item.details?.requestedDocs || ['Degree Certificate', 'Identity Document', 'Practice Standing License']).map(d => `<li>${escapeHtml(d)}</li>`).join('')}
           </ul>
-          ${item.stageUpdatedAt ? `<div style="margin-top: 6px; font-size: 10px; color: rgba(255,255,255,0.4);">Dispatched on: ${formatDateString(item.stageUpdatedAt)}</div>` : ''}
+          ${item.stageUpdatedAt ? `<div style="margin-top: 6px; font-size: 10px; color: rgba(255,255,255,0.5);">Dispatched on: ${formatDateString(item.stageUpdatedAt)}</div>` : ''}
         </div>
       ` : currentStage === 'INVITE_SENT' ? `
         <div style="margin-top: 12px; padding: 10px 12px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 8px;">
@@ -4536,7 +4529,7 @@ function openInquiryDetails(type, id) {
           <div style="font-size: 12px; color: #bfdbfe;">
             Applicant was sent an activation invitation link to complete counselor portal profile registration.
           </div>
-          ${item.stageUpdatedAt ? `<div style="margin-top: 6px; font-size: 10px; color: rgba(255,255,255,0.4);">Invitation sent on: ${formatDateString(item.stageUpdatedAt)}</div>` : ''}
+          ${item.stageUpdatedAt ? `<div style="margin-top: 6px; font-size: 10px; color: rgba(255,255,255,0.5);">Invitation sent on: ${formatDateString(item.stageUpdatedAt)}</div>` : ''}
         </div>
       ` : ''}
     `;
@@ -4623,14 +4616,14 @@ function openInquiryDetails(type, id) {
       <p style="flex: 1 1 100%; margin: 0; font-size: 12px; color: #fca5a5;">
         <i class="bx bx-error-circle"></i> ${escapeHtml(item.email)} is already a ${escapeHtml(String(item.conflictRole).toLowerCase())} login, so it cannot also be a counselor login. Remove this row and invite them with a different email (a work address is best).
       </p>` : ''}
-      <button class="btn-secondary" onclick="removeCounselorApplicant('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.4); color: #ef4444; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+      <button class="btn-secondary" onclick="removeCounselorApplicant(${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.4); color: #ef4444; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
         <i class="bx ${item.source === 'invitation' ? 'bx-user-x' : 'bx-trash'}"></i> ${item.source === 'invitation' ? 'Revoke & Remove' : 'Remove'}
       </button>
       ${item.conflictRole ? '' : `
-      <button class="btn-secondary" onclick="requestCounselorDocs('${escapeHtml(item.id)}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+      <button class="btn-secondary" onclick="requestCounselorDocs(${jsArg(item.id)})" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
         <i class="bx bx-file-find"></i> Request Certificates & Docs
       </button>
-      <button class="btn-primary" onclick="approveCounselorApplication('${escapeHtml(item.id)}')" style="background: #10b981; border: none; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+      <button class="btn-primary" onclick="approveCounselorApplication(${jsArg(item.id)})" style="background: #10b981; border: none; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
         <i class="bx ${(item.source === 'invitation' || item.invitationId) ? 'bx-send' : 'bx-check-shield'}"></i> ${(item.source === 'invitation' || item.invitationId) ? 'Resend Invitation' : 'Approve & Onboard Counselor'}
       </button>`}
     `;
@@ -4929,7 +4922,7 @@ async function deleteInquiry(type, id) {
   }))) return;
 
   try {
-    const response = await fetch(`${BASE_URL}/contacts/${type}/${id}`, {
+    const response = await fetch(`${BASE_URL}/contacts/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${state.token}`
@@ -5037,7 +5030,7 @@ function renderAdminRoomsList(rooms) {
   }
 
   if (!rooms || rooms.length === 0) {
-    container.innerHTML = `<div style="color: rgba(255,255,255,0.4); text-align: center; padding: 16px; font-size: 12px;">No active support channels.</div>`;
+    container.innerHTML = `<div style="color: rgba(255,255,255,0.5); text-align: center; padding: 16px; font-size: 12px;">No active support channels.</div>`;
     return;
   }
 
@@ -5052,7 +5045,7 @@ function renderAdminRoomsList(rooms) {
           ${escapeHtml(room.description || 'No description provided')}
         </div>
       </div>
-      <button onclick="deleteTalkRoom('${room.id}')" title="Delete Support Room" aria-label="${escapeHtml('Delete room ' + room.name)}" class="btn-secondary" style="padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1); color: #f87171; cursor: pointer; display: flex; align-items: center;">
+      <button onclick="deleteTalkRoom(${jsArg(room.id)})" title="Delete Support Room" aria-label="${escapeHtml('Delete room ' + room.name)}" class="btn-secondary" style="padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1); color: #f87171; cursor: pointer; display: flex; align-items: center;">
         <i class="bx bx-trash"></i>
       </button>
     </div>
@@ -5161,7 +5154,7 @@ function renderFlaggedQueue() {
         </td>
         <td>
           <div style="font-weight: 700; color: white; font-size: 12.5px;">${escapeHtml(note.room?.name || 'General Support')}</div>
-          <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px;">${formatDateString(note.createdAt)} &middot; ${escapeHtml(waitingLabel(note.createdAt))}</div>
+          <div style="font-size: 10px; color: rgba(255,255,255,0.5); margin-top: 2px;">${formatDateString(note.createdAt)} &middot; ${escapeHtml(waitingLabel(note.createdAt))}</div>
         </td>
         <td>
           <span style="font-size: 12px; font-weight: 600; color: #a78bfa;">${escapeHtml(note.nickname || 'Peer')}</span>
@@ -5180,25 +5173,25 @@ function renderFlaggedQueue() {
         <td class="text-right">
           <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end;">
             <div style="display: flex; gap: 4px;">
-              <button onclick="resolveModeration('note', '${note.id}', 'approve', ${noteContentSafe})" class="btn-primary small" style="background: #10b981; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
+              <button onclick="resolveModeration('note', ${jsArg(note.id)}, 'approve', ${noteContentSafe})" class="btn-primary small" style="background: #047857; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
                 <i class="bx bx-check"></i> Approve
               </button>
-              <button onclick="resolveModeration('note', '${note.id}', 'reject', ${noteContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
+              <button onclick="resolveModeration('note', ${jsArg(note.id)}, 'reject', ${noteContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
                 <i class="bx bx-x"></i> Reject
               </button>
             </div>
             <div style="display: flex; gap: 4px;">
-              <button onclick="escalateModeration('note', '${note.id}', 'counselor', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
+              <button onclick="escalateModeration('note', ${jsArg(note.id)}, 'counselor', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
                 <i class="bx bx-user-voice"></i> Escalate: Counselor
               </button>
-              <button onclick="escalateModeration('note', '${note.id}', 'crisis', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
+              <button onclick="escalateModeration('note', ${jsArg(note.id)}, 'crisis', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
                 <i class="bx bx-shield-quarter"></i> Escalate: Crisis
               </button>
             </div>
-            <button onclick="toggleEscalationHistory('${note.id}')" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
+            <button onclick="toggleEscalationHistory(${jsArg(note.id)})" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
               <i class="bx bx-history"></i> Escalation history
             </button>
-            <div id="esc-history-${note.id}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
+            <div id="esc-history-${escapeHtml(note.id)}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
           </div>
         </td>
       </tr>
@@ -5230,8 +5223,8 @@ function renderFlaggedQueue() {
         </td>
         <td>
           <div style="font-weight: 700; color: white; font-size: 12.5px;">${escapeHtml(reply.note?.room?.name || 'Peer Chat')}</div>
-          <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px;">${escapeHtml(waitingLabel(reply.createdAt))}</div>
-          <div style="font-size: 10px; color: rgba(255,255,255,0.4); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;">
+          <div style="font-size: 10px; color: rgba(255,255,255,0.5); margin-top: 2px;">${escapeHtml(waitingLabel(reply.createdAt))}</div>
+          <div style="font-size: 10px; color: rgba(255,255,255,0.5); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;">
             Parent: "${escapeHtml(reply.note?.content || '')}"
           </div>
         </td>
@@ -5252,25 +5245,25 @@ function renderFlaggedQueue() {
         <td class="text-right">
           <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end;">
             <div style="display: flex; gap: 4px;">
-              <button onclick="resolveModeration('reply', '${reply.id}', 'approve', ${replyContentSafe})" class="btn-primary small" style="background: #10b981; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
+              <button onclick="resolveModeration('reply', ${jsArg(reply.id)}, 'approve', ${replyContentSafe})" class="btn-primary small" style="background: #047857; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
                 <i class="bx bx-check"></i> Approve
               </button>
-              <button onclick="resolveModeration('reply', '${reply.id}', 'reject', ${replyContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
+              <button onclick="resolveModeration('reply', ${jsArg(reply.id)}, 'reject', ${replyContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
                 <i class="bx bx-x"></i> Reject
               </button>
             </div>
             <div style="display: flex; gap: 4px;">
-              <button onclick="escalateModeration('reply', '${reply.id}', 'counselor', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
+              <button onclick="escalateModeration('reply', ${jsArg(reply.id)}, 'counselor', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
                 <i class="bx bx-user-voice"></i> Escalate: Counselor
               </button>
-              <button onclick="escalateModeration('reply', '${reply.id}', 'crisis', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
+              <button onclick="escalateModeration('reply', ${jsArg(reply.id)}, 'crisis', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
                 <i class="bx bx-shield-quarter"></i> Escalate: Crisis
               </button>
             </div>
-            <button onclick="toggleEscalationHistory('${reply.id}')" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
+            <button onclick="toggleEscalationHistory(${jsArg(reply.id)})" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
               <i class="bx bx-history"></i> Escalation history
             </button>
-            <div id="esc-history-${reply.id}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
+            <div id="esc-history-${escapeHtml(reply.id)}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
           </div>
         </td>
       </tr>
@@ -5331,7 +5324,7 @@ window.resolveModeration = async function(type, itemId, action, contentExcerpt =
       try {
         const body = { action: String(action).toUpperCase() };
         if (outreachNote) body.outreachNote = outreachNote;
-        res = await apiRequest(`/admin/talk/flagged/${type}/${itemId}/resolve`, { method: 'POST', body: JSON.stringify(body) });
+        res = await apiRequest(`/admin/talk/flagged/${encodeURIComponent(type)}/${encodeURIComponent(itemId)}/resolve`, { method: 'POST', body: JSON.stringify(body) });
       } catch (err) {
         console.error('Resolve moderation error:', err);
         failure = err;
@@ -5522,7 +5515,7 @@ function renderModerationAuditLog() {
         <td><span style="color: #cbd5e1; font-size: 12px;">${escapeHtml(log.contentExcerpt)}</span></td>
         <td>${moderationActionBadge(legacyModerationAction(log.action), log.action)}</td>
         <td><span style="color: rgba(255,255,255,0.6); font-size: 11.5px;">${escapeHtml(log.note)}</span></td>
-        <td><span style="color: rgba(255,255,255,0.4); font-size: 11px;">This browser<br>${escapeHtml(formatDateTime(log.resolvedAt))}</span></td>
+        <td><span style="color: rgba(255,255,255,0.5); font-size: 11px;">This browser<br>${escapeHtml(formatDateTime(log.resolvedAt))}</span></td>
       </tr>
     `).join('');
     return;
@@ -5553,7 +5546,7 @@ function renderModerationAuditLog() {
         <td>${e.hasNote === true
           ? `<span style="color: rgba(255,255,255,0.7); font-size: 11.5px;" title="The note text is kept in the escalation history, not in this log"><i class='bx bx-note'></i> Note recorded</span>`
           : '<span style="color: rgba(255,255,255,0.3); font-size: 11.5px;">\u2014</span>'}</td>
-        <td><span style="color: rgba(255,255,255,0.75); font-size: 11.5px;">${escapeHtml(who)}</span><br><span style="color: rgba(255,255,255,0.4); font-size: 11px;">${escapeHtml(formatDateTime(e.createdAt))}</span></td>
+        <td><span style="color: rgba(255,255,255,0.75); font-size: 11.5px;">${escapeHtml(who)}</span><br><span style="color: rgba(255,255,255,0.5); font-size: 11px;">${escapeHtml(formatDateTime(e.createdAt))}</span></td>
       </tr>
     `;
   }).join('');
@@ -5606,7 +5599,7 @@ async function createTalkRoom() {
 window.deleteTalkRoom = async function(roomId) {
   if (await confirmDialog({ title: 'Delete TalkRoom?', message: 'Permanently delete this TalkRoom? All associated messages will be removed.', confirmText: 'Delete Room', danger: true, icon: 'bx-trash' })) {
     try {
-      const res = await apiAction(`/talk/rooms/${roomId}`, 'DELETE');
+      const res = await apiAction(`/talk/rooms/${encodeURIComponent(roomId)}`, 'DELETE');
       if (res && res.success) {
         showToast('TalkRoom deleted.', 'info');
         fetchTalkModerationData();
@@ -5640,6 +5633,110 @@ function expertiseChipsHtml(labels) {
   return `<div class="expertise-chips">${labels.map(l => `<span class="expertise-chip">${escapeHtml(l)}</span>`).join('')}</div>`;
 }
 
+// ---------------------------------------------------------------------------
+// Static modals in index.html (.modal-wrapper, not the app dialogs built by
+// showAppDialog, which manage themselves). Each one gets role="dialog" and a
+// label; on open, focus moves into it (unless the opener already put it there);
+// Tab stays inside the topmost one; Escape closes it through its own close or
+// cancel button, so each modal's close handler still runs; on close, focus
+// returns to the element that opened it.
+// ---------------------------------------------------------------------------
+const MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const modalOpeners = new WeakMap();
+
+function isOpenModal(el) {
+  return !el.classList.contains('hidden') && el.isConnected;
+}
+
+function topmostStaticModal() {
+  const open = Array.from(document.querySelectorAll('.modal-wrapper[data-static-modal]')).filter(isOpenModal);
+  if (open.length === 0) return null;
+  const z = (el) => parseInt(getComputedStyle(el).zIndex, 10) || 0;
+  // Highest z-index wins; on a tie the later one in the document is on top.
+  return open.reduce((top, el) => (z(el) >= z(top) ? el : top));
+}
+
+function visibleFocusables(root) {
+  return Array.from(root.querySelectorAll(MODAL_FOCUSABLE)).filter((el) => el.getClientRects().length > 0 && !el.closest('.hidden'));
+}
+
+function setupStaticModals() {
+  const wrappers = Array.from(document.querySelectorAll('.modal-wrapper')).filter((w) => !w.classList.contains('app-dialog') || w.id === 'modal-custom-alert');
+  wrappers.forEach((w) => {
+    w.setAttribute('data-static-modal', '');
+    if (!w.hasAttribute('role')) w.setAttribute('role', 'dialog');
+    w.setAttribute('aria-modal', 'true');
+    if (!w.hasAttribute('aria-labelledby')) {
+      const heading = w.querySelector('h2, h3');
+      if (heading) {
+        if (!heading.id) heading.id = `${w.id}-heading`;
+        w.setAttribute('aria-labelledby', heading.id);
+      }
+    }
+    let wasOpen = isOpenModal(w);
+    new MutationObserver(() => {
+      const nowOpen = isOpenModal(w);
+      if (nowOpen === wasOpen) return;
+      wasOpen = nowOpen;
+      if (nowOpen) {
+        const opener = document.activeElement;
+        if (opener && opener !== document.body && !w.contains(opener)) modalOpeners.set(w, opener);
+        // After the opener has filled the modal and maybe focused a field itself.
+        requestAnimationFrame(() => {
+          if (!isOpenModal(w) || w.contains(document.activeElement)) return;
+          const target = w.querySelector('[autofocus]') || w.querySelector('.btn-close-modal') || visibleFocusables(w)[0];
+          if (target) target.focus();
+        });
+      } else {
+        const opener = modalOpeners.get(w);
+        modalOpeners.delete(w);
+        const active = document.activeElement;
+        if (opener && opener.isConnected && (!active || active === document.body || w.contains(active))) {
+          opener.focus();
+        }
+      }
+    }).observe(w, { attributes: true, attributeFilter: ['class'] });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'Tab') return;
+    // An app dialog (confirmDialog etc.) on top handles its own keys.
+    if (Array.from(document.querySelectorAll('.modal-wrapper.app-dialog:not([data-static-modal])')).some(isOpenModal)) return;
+    const modal = topmostStaticModal();
+    if (!modal) return;
+    if (e.key === 'Escape') {
+      const closer = modal.querySelector('.btn-close-modal, [data-modal-cancel]');
+      if (closer) {
+        e.preventDefault();
+        closer.click();
+      }
+      return;
+    }
+    const items = visibleFocusables(modal);
+    if (items.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!modal.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+}
+
+/** A value passed as a JS string argument inside an inline onclick="..." attribute. */
+function jsArg(v) {
+  return escapeHtml(JSON.stringify(v === null || v === undefined ? '' : String(v)));
+}
+
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -5665,7 +5762,7 @@ async function fetchAdminCounselors() {
   updateCounselorAppKpis();
 
   if (counselors.length === 0) {
-    tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-20 text-secondary" style="padding: 32px; color: rgba(255,255,255,0.4);">No counselors provisioned yet. Click "Invite New Counselor" to begin.</td></tr>`;
+    tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-20 text-secondary" style="padding: 32px; color: rgba(255,255,255,0.5);">No counselors provisioned yet. Click "Invite New Counselor" to begin.</td></tr>`;
     return;
   }
 
@@ -5695,11 +5792,11 @@ async function fetchAdminCounselors() {
         </td>
         <td class="text-right">
           <div style="display: inline-flex; gap: 6px; align-items: center;">
-          <button class="btn-secondary small" onclick="toggleCounselorStatus('${escapeHtml(c.id)}', '${c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}')" style="padding: 6px 10px; font-size: 11px;">
+          <button class="btn-secondary small" onclick="toggleCounselorStatus(${jsArg(c.id)}, '${c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}')" style="padding: 6px 10px; font-size: 11px;">
             <i class="bx ${c.status === 'ACTIVE' ? 'bx-block' : 'bx-check-circle'}"></i>
             <span>${c.status === 'ACTIVE' ? 'Suspend' : (c.status === 'UNDER_REVIEW' ? 'Approve' : 'Activate')}</span>
           </button>
-          <button class="btn-secondary small" onclick="removeCounselorFromDirectory('${escapeHtml(c.id)}')" title="Remove from Counselor Directory" aria-label="Remove ${escapeHtml(c.user?.email || 'counselor')} from Counselor Directory" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.08);">
+          <button class="btn-secondary small" onclick="removeCounselorFromDirectory(${jsArg(c.id)})" title="Remove from Counselor Directory" aria-label="Remove ${escapeHtml(c.user?.email || 'counselor')} from Counselor Directory" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.08);">
             <i class="bx bx-trash"></i>
           </button>
           </div>
@@ -5727,7 +5824,7 @@ window.toggleCounselorStatus = async function(id, newStatus) {
   }))) return;
 
   try {
-    const res = await apiRequest(`/v1/admin/counselors/${id}/status`, {
+    const res = await apiRequest(`/v1/admin/counselors/${encodeURIComponent(id)}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: newStatus })
     });
@@ -5905,8 +6002,8 @@ window.requestCounselorDocs = async function(id) {
   const isInvitation = item?.source === 'invitation';
   showToast('Sending document request email...', 'info');
   const res = isInvitation
-    ? await apiAction(`/v1/admin/counselors/invitations/${id}/request-docs`, 'POST', {})
-    : await apiAction(`/contacts/counselor/${id}/request-docs`, 'POST', {});
+    ? await apiAction(`/v1/admin/counselors/invitations/${encodeURIComponent(id)}/request-docs`, 'POST', {})
+    : await apiAction(`/contacts/counselor/${encodeURIComponent(id)}/request-docs`, 'POST', {});
   if (res && res.success) {
     const data = res.data || res;
     if (item) {
@@ -5954,7 +6051,7 @@ window.approveCounselorApplication = async function(id) {
   if (!ok) return;
 
   showToast('Approving counselor application...', 'info');
-  const res = await apiAction(`/contacts/counselor/${id}/approve-onboard`, 'POST', {});
+  const res = await apiAction(`/contacts/counselor/${encodeURIComponent(id)}/approve-onboard`, 'POST', {});
   if (res && res.success) {
     closeInquiryModal();
     if (res.setupUrl) {
@@ -5980,7 +6077,7 @@ window.resendCounselorInvite = async function(id) {
   if (!ok) return;
 
   showToast('Resending invitation...', 'info');
-  const res = await apiAction(`/v1/admin/counselors/invitations/${id}/resend`, 'POST', {});
+  const res = await apiAction(`/v1/admin/counselors/invitations/${encodeURIComponent(id)}/resend`, 'POST', {});
   if (res && res.success) {
     closeInquiryModal();
     showInviteResult('Invitation Re-sent', `A new registration link was issued for ${item?.name || 'the counselor'} (${item?.email || ''}).`, res.data);
@@ -6317,7 +6414,7 @@ function renderCounselorAvailabilitySlots() {
 
   if (counselors.length === 0) {
     container.innerHTML = `
-      <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); padding: 14px; border-radius: 10px; grid-column: 1 / -1; text-align: center; color: rgba(255,255,255,0.4); font-size: 12px;">
+      <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); padding: 14px; border-radius: 10px; grid-column: 1 / -1; text-align: center; color: rgba(255,255,255,0.5); font-size: 12px;">
         No active counselors registered yet.
       </div>
     `;
@@ -6336,7 +6433,7 @@ function renderCounselorAvailabilitySlots() {
             ${avatarHtml(c.avatarUrl, initials, { size: 32, radius: "8px", gradient: c.color, fontSize: 11 })}
             <div>
               <strong style="color: white; font-size: 12.5px; display: block;">${escapeHtml(c.name)}</strong>
-              ${c.expertise?.length ? expertiseChipsHtml(c.expertise) : `<span style="font-size: 10.5px; color: rgba(255,255,255,0.4);">${escapeHtml(c.special)}</span>`}
+              ${c.expertise?.length ? expertiseChipsHtml(c.expertise) : `<span style="font-size: 10.5px; color: rgba(255,255,255,0.5);">${escapeHtml(c.special)}</span>`}
             </div>
           </div>
           <span style="font-size: 10px; font-weight: 700; color: ${isNearFull ? '#fbbf24' : '#10b981'}; background: ${isNearFull ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)'}; padding: 2px 6px; border-radius: 4px;">
@@ -6443,7 +6540,7 @@ function renderMasterCalendar() {
               </div>
               <div>
                 <strong style="color: white; font-size: 13.5px; display: block;">${escapeHtml(studentName)}</strong>
-                <span style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(studentEmail)}</span>
+                <span style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(studentEmail)}</span>
               </div>
             </div>
             ${statusBadge}
@@ -6463,13 +6560,13 @@ function renderMasterCalendar() {
 
         <div>
           <div style="display: flex; gap: 6px; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06);">
-            <button class="btn-view-details" onclick="openAppointmentModal('${s.id}')" style="flex: 1; justify-content: center; font-size: 11.5px;">
+            <button class="btn-view-details" onclick="openAppointmentModal(${jsArg(s.id)})" style="flex: 1; justify-content: center; font-size: 11.5px;">
               <i class="bx bx-detail"></i> Inspect Details
             </button>
             <a href="${escapeHtml(roomLink)}" target="_blank" class="btn-view-details" style="background: rgba(5, 149, 157, 0.2); border-color: rgba(5, 149, 157, 0.4); color: #2dd4bf; text-decoration: none; display: inline-flex; align-items: center; padding: 6px 10px;" title="Launch Telehealth Video Room">
               <i class="bx bx-video"></i>
             </a>
-            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 6px 10px;" title="Reschedule Session">
+            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal(${jsArg(s.id)})" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 6px 10px;" title="Reschedule Session">
               <i class="bx bx-calendar-edit"></i>
             </button>` : ''}
           </div>
@@ -6506,7 +6603,7 @@ function renderMasterCalendar() {
       tr.innerHTML = `
         <td>
           <strong style="color: white; font-size: 13px;">${escapeHtml(studentName)}</strong>
-          <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(studentEmail)}</div>
+          <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(studentEmail)}</div>
         </td>
         <td><span class="cell-primary">${escapeHtml(counselorName)}</span></td>
         <td><span style="font-size: 12px; color: #cbd5e1;">${formatDateString(s.startTime)} ${new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></td>
@@ -6518,9 +6615,9 @@ function renderMasterCalendar() {
         </td>
         <td class="text-right">
           <div style="display: flex; gap: 6px; justify-content: flex-end;">
-            <button class="btn-view-details" onclick="openAppointmentModal('${s.id}')">Inspect</button>
-            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8;">Move</button>` : ''}
-            <button class="btn-view-details" onclick="deleteSessionAdmin('${s.id}')" title="Remove session" aria-label="Remove session" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
+            <button class="btn-view-details" onclick="openAppointmentModal(${jsArg(s.id)})">Inspect</button>
+            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal(${jsArg(s.id)})" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8;">Move</button>` : ''}
+            <button class="btn-view-details" onclick="deleteSessionAdmin(${jsArg(s.id)})" title="Remove session" aria-label="Remove session" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
           </div>
         </td>
       `;
@@ -6627,11 +6724,11 @@ window.openRescheduleModal = function(sessionId) {
       counselorSelect.innerHTML = activeCounselors.map(c => {
         const u = c.user;
         const name = formatCounselorDisplayName(u, c.credentials);
-        return `<option value="${c.id}">${escapeHtml(name)} (${escapeHtml(c.credentials || 'Counselor')})</option>`;
+        return `<option value="${escapeHtml(c.id)}">${escapeHtml(name)} (${escapeHtml(c.credentials || 'Counselor')})</option>`;
       }).join('');
     } else if (session.counselor) {
       const cName = session.counselor.user ? formatCounselorDisplayName(session.counselor.user, session.counselor.credentials) : 'Assigned Counselor';
-      counselorSelect.innerHTML = `<option value="${session.counselor.id}">${escapeHtml(cName)}</option>`;
+      counselorSelect.innerHTML = `<option value="${escapeHtml(session.counselor.id)}">${escapeHtml(cName)}</option>`;
     }
     const currentCId = session.counselorId || session.counselor?.id;
     if (currentCId) counselorSelect.value = currentCId;
@@ -6656,7 +6753,7 @@ async function handleRescheduleSessionSubmit(e) {
   const endTime = new Date(startTime.getTime() + 1000 * 60 * 50); // 50 mins
 
   try {
-    const res = await apiFetch(`/v1/admin/sessions/${sessionId}/reschedule`, {
+    const res = await apiFetch(`/v1/admin/sessions/${encodeURIComponent(sessionId)}/reschedule`, {
       method: 'PUT',
       body: JSON.stringify({
         startTime: startTime.toISOString(),
@@ -6707,7 +6804,7 @@ window.cancelSessionAdmin = async function(sessionId) {
   if (reason === null) return; // Dialog dismissed
 
   try {
-    await apiRequest(`/v1/admin/sessions/${sessionId}/cancel`, {
+    await apiRequest(`/v1/admin/sessions/${encodeURIComponent(sessionId)}/cancel`, {
       method: 'PUT',
       body: JSON.stringify({ reason: reason || 'Cancelled by Clinical Administrator' })
     });
@@ -6734,7 +6831,7 @@ window.deleteSessionAdmin = async function(sessionId) {
   if (!(await confirmDialog({ title: 'Remove session?', message: 'Remove this session record from the calendar?', confirmText: 'Remove', danger: true, icon: 'bx-trash' }))) return;
 
   try {
-    await apiRequest(`/v1/admin/sessions/${sessionId}`, { method: 'DELETE' });
+    await apiRequest(`/v1/admin/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
   } catch (err) {
     console.error('Delete session failed:', err);
     showToast(err.message || 'Failed to delete session.', 'error');
@@ -6832,7 +6929,7 @@ function renderAllowedDomainsTable() {
           <span style="color: #94a3b8; font-size: 12px;">${formattedDate}</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small btn-delete-domain" data-id="${item.id}" data-domain="${escapeHtml(item.domain)}" title="Delete domain" aria-label="Remove allowed domain" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
+          <button class="btn-secondary small btn-delete-domain" data-id="${escapeHtml(item.id)}" data-domain="${escapeHtml(item.domain)}" title="Delete domain" aria-label="Remove allowed domain" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
@@ -6896,7 +6993,7 @@ function renderBypassEmailsTable() {
           <span style="color: #94a3b8; font-size: 12px;">${formattedDate}</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small btn-delete-bypass" data-id="${item.id}" data-email="${escapeHtml(item.email)}" title="Delete bypass account" aria-label="Remove bypass email" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
+          <button class="btn-secondary small btn-delete-bypass" data-id="${escapeHtml(item.id)}" data-email="${escapeHtml(item.email)}" title="Delete bypass account" aria-label="Remove bypass email" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>

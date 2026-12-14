@@ -50,7 +50,7 @@
   
   --text-primary: 215, 30%, 96%;
   --text-secondary: 215, 15%, 70%;
-  --text-muted: 215, 12%, 48%;
+  --text-muted: 215, 12%, 56%; /* 5.2:1 or more on the dark surfaces; 48% was 4.0:1 */
   
   --color-green: 155, 65%, 44%;
   
@@ -1384,6 +1384,8 @@ body {
 .filter-dropdowns-group select,
 .dropdown-filter-group select,
 .select-wrapper select {
+  max-width: 100%; /* a long option label pushed the select past the card on phones */
+  min-width: 0;
   padding: 10px 14px;
   background: rgba(11, 15, 23, 0.7);
   border: 1px solid hsl(var(--border-glass));
@@ -3176,4 +3178,13 @@ select[aria-invalid="true"] {
 .uni-note-form { display: flex; gap: 8px; }
 @media (max-width: 480px) {
   .uni-note-form { flex-direction: column; }
+}
+
+/* Small row actions (moderation queue, room list) and the toast close button
+   were 20-23 px tall; WCAG 2.5.8 asks for at least 24 px. */
+#tab-moderation button.small,
+#tab-moderation .btn-secondary,
+.toast-close-btn {
+  min-height: 28px;
+  min-width: 28px;
 }
