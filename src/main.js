@@ -2196,7 +2196,7 @@ function renderStudentsTable() {
 async function openStudentDetails(studentId) {
   showToast('Loading student profile...', 'info', 1500);
 
-  const res = await apiFetch(`/admin/students/${studentId}`);
+  const res = await apiFetch(`/admin/students/${encodeURIComponent(studentId)}`);
   if (!res) {
     showToast('Failed to retrieve student profile records', 'error');
     return;
@@ -3324,7 +3324,7 @@ async function openAssessmentSheet(resultId) {
 
   // If result or questions list is not complete, fetch single detailed record from backend
   if (!result || !result.quiz?.questions) {
-    const fetched = await apiFetch(`/admin/quiz-results/${resultId}`);
+    const fetched = await apiFetch(`/admin/quiz-results/${encodeURIComponent(resultId)}`);
     if (fetched && fetched.quizResult) {
       result = fetched.quizResult;
     }
@@ -4922,7 +4922,7 @@ async function deleteInquiry(type, id) {
   }))) return;
 
   try {
-    const response = await fetch(`${BASE_URL}/contacts/${type}/${id}`, {
+    const response = await fetch(`${BASE_URL}/contacts/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${state.token}`
@@ -5324,7 +5324,7 @@ window.resolveModeration = async function(type, itemId, action, contentExcerpt =
       try {
         const body = { action: String(action).toUpperCase() };
         if (outreachNote) body.outreachNote = outreachNote;
-        res = await apiRequest(`/admin/talk/flagged/${type}/${itemId}/resolve`, { method: 'POST', body: JSON.stringify(body) });
+        res = await apiRequest(`/admin/talk/flagged/${encodeURIComponent(type)}/${encodeURIComponent(itemId)}/resolve`, { method: 'POST', body: JSON.stringify(body) });
       } catch (err) {
         console.error('Resolve moderation error:', err);
         failure = err;
@@ -5599,7 +5599,7 @@ async function createTalkRoom() {
 window.deleteTalkRoom = async function(roomId) {
   if (await confirmDialog({ title: 'Delete TalkRoom?', message: 'Permanently delete this TalkRoom? All associated messages will be removed.', confirmText: 'Delete Room', danger: true, icon: 'bx-trash' })) {
     try {
-      const res = await apiAction(`/talk/rooms/${roomId}`, 'DELETE');
+      const res = await apiAction(`/talk/rooms/${encodeURIComponent(roomId)}`, 'DELETE');
       if (res && res.success) {
         showToast('TalkRoom deleted.', 'info');
         fetchTalkModerationData();
@@ -5824,7 +5824,7 @@ window.toggleCounselorStatus = async function(id, newStatus) {
   }))) return;
 
   try {
-    const res = await apiRequest(`/v1/admin/counselors/${id}/status`, {
+    const res = await apiRequest(`/v1/admin/counselors/${encodeURIComponent(id)}/status`, {
       method: 'PUT',
       body: JSON.stringify({ status: newStatus })
     });
@@ -6002,8 +6002,8 @@ window.requestCounselorDocs = async function(id) {
   const isInvitation = item?.source === 'invitation';
   showToast('Sending document request email...', 'info');
   const res = isInvitation
-    ? await apiAction(`/v1/admin/counselors/invitations/${id}/request-docs`, 'POST', {})
-    : await apiAction(`/contacts/counselor/${id}/request-docs`, 'POST', {});
+    ? await apiAction(`/v1/admin/counselors/invitations/${encodeURIComponent(id)}/request-docs`, 'POST', {})
+    : await apiAction(`/contacts/counselor/${encodeURIComponent(id)}/request-docs`, 'POST', {});
   if (res && res.success) {
     const data = res.data || res;
     if (item) {
@@ -6051,7 +6051,7 @@ window.approveCounselorApplication = async function(id) {
   if (!ok) return;
 
   showToast('Approving counselor application...', 'info');
-  const res = await apiAction(`/contacts/counselor/${id}/approve-onboard`, 'POST', {});
+  const res = await apiAction(`/contacts/counselor/${encodeURIComponent(id)}/approve-onboard`, 'POST', {});
   if (res && res.success) {
     closeInquiryModal();
     if (res.setupUrl) {
@@ -6077,7 +6077,7 @@ window.resendCounselorInvite = async function(id) {
   if (!ok) return;
 
   showToast('Resending invitation...', 'info');
-  const res = await apiAction(`/v1/admin/counselors/invitations/${id}/resend`, 'POST', {});
+  const res = await apiAction(`/v1/admin/counselors/invitations/${encodeURIComponent(id)}/resend`, 'POST', {});
   if (res && res.success) {
     closeInquiryModal();
     showInviteResult('Invitation Re-sent', `A new registration link was issued for ${item?.name || 'the counselor'} (${item?.email || ''}).`, res.data);
@@ -6753,7 +6753,7 @@ async function handleRescheduleSessionSubmit(e) {
   const endTime = new Date(startTime.getTime() + 1000 * 60 * 50); // 50 mins
 
   try {
-    const res = await apiFetch(`/v1/admin/sessions/${sessionId}/reschedule`, {
+    const res = await apiFetch(`/v1/admin/sessions/${encodeURIComponent(sessionId)}/reschedule`, {
       method: 'PUT',
       body: JSON.stringify({
         startTime: startTime.toISOString(),
@@ -6804,7 +6804,7 @@ window.cancelSessionAdmin = async function(sessionId) {
   if (reason === null) return; // Dialog dismissed
 
   try {
-    await apiRequest(`/v1/admin/sessions/${sessionId}/cancel`, {
+    await apiRequest(`/v1/admin/sessions/${encodeURIComponent(sessionId)}/cancel`, {
       method: 'PUT',
       body: JSON.stringify({ reason: reason || 'Cancelled by Clinical Administrator' })
     });
@@ -6831,7 +6831,7 @@ window.deleteSessionAdmin = async function(sessionId) {
   if (!(await confirmDialog({ title: 'Remove session?', message: 'Remove this session record from the calendar?', confirmText: 'Remove', danger: true, icon: 'bx-trash' }))) return;
 
   try {
-    await apiRequest(`/v1/admin/sessions/${sessionId}`, { method: 'DELETE' });
+    await apiRequest(`/v1/admin/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
   } catch (err) {
     console.error('Delete session failed:', err);
     showToast(err.message || 'Failed to delete session.', 'error');

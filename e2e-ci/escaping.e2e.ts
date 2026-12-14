@@ -33,6 +33,7 @@ test("a quote in a server id cannot break out of an onclick argument", async ({ 
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(api.count("DELETE", `/contacts/university/${EVIL_ID}`)).toBe(0);
+  expect(api.count("DELETE", `/contacts/university/${encodeURIComponent(EVIL_ID)}`)).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
   expect(pageErrors).toEqual([]);
 });
