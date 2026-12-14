@@ -357,14 +357,14 @@
             <div class="filter-bar glass-card">
               <div class="search-box">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-student" placeholder="Search by student name or email..." />
+                <input type="text" id="search-student" aria-label="Search students" placeholder="Search by student name or email..." />
               </div>
               <div class="filter-group">
-                <select id="filter-student-university" class="form-select">
+                <select id="filter-student-university" aria-label="Filter by university" class="form-select">
                   <option value="">All Universities & Domains</option>
                   <!-- Populated dynamically -->
                 </select>
-                <select id="filter-student-risk" class="form-select">
+                <select id="filter-student-risk" aria-label="Filter by risk level" class="form-select">
                   <option value="">All Clinical Statuses</option>
                   <option value="CRITICAL">Critical Attention (Severe)</option>
                   <option value="ELEVATED">Elevated (Moderate)</option>
@@ -604,12 +604,12 @@
             <div class="filter-bar glass-card mt-20" style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center;">
               <div class="search-box" style="flex: 1; min-width: 240px;">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-feedback" placeholder="Search comments text, email, or assessment..." />
+                <input type="text" id="search-feedback" aria-label="Search feedback" placeholder="Search comments text, email, or assessment..." />
               </div>
               
               <div class="filter-dropdowns-group" style="display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap;">
                 <div class="select-wrapper">
-                  <select id="filter-feedback-rating" class="form-select" style="padding: 8px 12px; font-size: 12px;">
+                  <select id="filter-feedback-rating" aria-label="Filter by rating" class="form-select" style="padding: 8px 12px; font-size: 12px;">
                     <option value="">All Star Ratings</option>
                     <option value="5">5 Stars (😄 Very Satisfied)</option>
                     <option value="4">4 Stars (🙂 Satisfied)</option>
@@ -620,7 +620,7 @@
                 </div>
 
                 <div class="select-wrapper">
-                  <select id="filter-feedback-helpful" class="form-select" style="padding: 8px 12px; font-size: 12px;">
+                  <select id="filter-feedback-helpful" aria-label="Filter by helpful vote" class="form-select" style="padding: 8px 12px; font-size: 12px;">
                     <option value="">All (Helpful / Not helpful)</option>
                     <option value="helpful">Helpful 👍</option>
                     <option value="not_helpful">Not helpful 👎</option>
@@ -628,7 +628,7 @@
                 </div>
 
                 <div class="select-wrapper">
-                  <select id="filter-would-use" class="form-select" style="padding: 8px 12px; font-size: 12px;">
+                  <select id="filter-would-use" aria-label="Filter by would use" class="form-select" style="padding: 8px 12px; font-size: 12px;">
                     <option value="">All Intentions (Would use?)</option>
                     <option value="Yes, definitely">Yes, definitely</option>
                     <option value="Maybe">Maybe</option>
@@ -637,7 +637,7 @@
                 </div>
 
                 <div class="select-wrapper">
-                  <select id="filter-reach-first" class="form-select" style="padding: 8px 12px; font-size: 12px;">
+                  <select id="filter-reach-first" aria-label="Filter by first choice" class="form-select" style="padding: 8px 12px; font-size: 12px;">
                     <option value="">All Preferences (Reach first?)</option>
                     <option value="Write on my own">Write on my own</option>
                     <option value="Talk with others">Talk with others</option>
@@ -718,10 +718,10 @@
             <div class="filter-bar glass-card" style="display: flex; gap: 14px; align-items: center;">
               <div class="search-box" style="flex: 1;">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-university-contact" placeholder="Search requests by school, personnel name, email, or role..." />
+                <input type="text" id="search-university-contact" aria-label="Search partnership requests" placeholder="Search requests by school, personnel name, email, or role..." />
               </div>
               <div class="filter-group" style="margin: 0;">
-                <select id="filter-university-stage" class="form-select" style="padding: 10px 14px; font-size: 13px;">
+                <select id="filter-university-stage" aria-label="Filter requests by stage" class="form-select" style="padding: 10px 14px; font-size: 13px;">
                   <option value="">All Partnership Stages</option>
                   <option value="NEW">New Inquiries</option>
                   <option value="CONTACTED">Contacted & Outreach Sent</option>
@@ -821,10 +821,10 @@
             <div class="filter-bar glass-card" style="display: flex; gap: 14px; align-items: center;">
               <div class="search-box" style="flex: 1;">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-counselor-contact" placeholder="Search applicants by name, email, credentials, or licenses..." />
+                <input type="text" id="search-counselor-contact" aria-label="Search counselor applicants" placeholder="Search applicants by name, email, credentials, or licenses..." />
               </div>
               <div class="filter-group" style="margin: 0; display: flex; gap: 8px;">
-                <select id="filter-counselor-status" class="form-select" style="padding: 10px 14px; font-size: 13px;">
+                <select id="filter-counselor-status" aria-label="Filter by application stage" class="form-select" style="padding: 10px 14px; font-size: 13px;">
                   <option value="">All Credential Categories & Stages</option>
                   <option value="PSYCH">Clinical Psychologists</option>
                   <option value="LCSW">LCSW / LMFT Licensed</option>
@@ -954,10 +954,10 @@
             <div class="filter-bar glass-card" style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
               <div class="search-box" style="flex: 1 1 260px; min-width: 260px;">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-general-contact" placeholder="Search inquiries by sender name, email, subject, or message content..." />
+                <input type="text" id="search-general-contact" aria-label="Search inquiries" placeholder="Search inquiries by sender name, email, subject, or message content..." />
               </div>
               <div class="filter-group" style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px;">
-                <select id="filter-general-contact-status" class="form-select" style="padding: 10px 14px; font-size: 13px;">
+                <select id="filter-general-contact-status" aria-label="Filter by inquiry status" class="form-select" style="padding: 10px 14px; font-size: 13px;">
                   <option value="">All Inquiries</option>
                   <option value="PENDING_REPLY">🟡 Pending Reply</option>
                   <option value="RESOLVED">🟢 Resolved</option>
@@ -1101,7 +1101,7 @@
                     <p class="section-subtitle" style="margin: 0; font-size: 11px;">Live flagged messages, AI distress alerts & user reports</p>
                   </div>
                   <div class="filter-group" style="margin: 0; display: flex; gap: 8px;">
-                    <select id="filter-mod-reason" class="form-select" style="padding: 6px 10px; font-size: 11.5px;">
+                    <select id="filter-mod-reason" aria-label="Filter by flag reason" class="form-select" style="padding: 6px 10px; font-size: 11.5px;">
                       <option value="">All Flag Types</option>
                       <option value="CRISIS">AI Crisis Risk Matches</option>
                       <option value="USER">User Reported Items</option>
@@ -1305,7 +1305,7 @@
             <div class="filter-bar glass-card" style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 20px;">
               <div class="search-box" style="flex: 1; min-width: 260px;">
                 <i class="bx bx-search"></i>
-                <input type="text" id="search-master-calendar" placeholder="Search sessions by student or counselor..." />
+                <input type="text" id="search-master-calendar" aria-label="Search sessions" placeholder="Search sessions by student or counselor..." />
               </div>
               <div class="filter-group" style="margin: 0;">
                 <select id="filter-calendar-scope" class="form-select" aria-label="Show sessions" style="padding: 10px 14px; font-size: 13px; margin-right: 8px;">
@@ -1313,7 +1313,7 @@
                   <option value="past">Past</option>
                   <option value="all">All sessions</option>
                 </select>
-                <select id="filter-calendar-status" class="form-select" style="padding: 10px 14px; font-size: 13px;">
+                <select id="filter-calendar-status" aria-label="Filter by session status" class="form-select" style="padding: 10px 14px; font-size: 13px;">
                   <option value="">All Session Statuses</option>
                   <option value="CONFIRMED">🟢 Confirmed / Upcoming</option>
                   <option value="IN_PROGRESS">🔵 In Progress (Live Video)</option>
@@ -1422,7 +1422,7 @@
               <div style="display: flex; gap: 10px; align-items: center;">
                 <div class="search-box" style="width: 300px;">
                   <i class="bx bx-search"></i>
-                  <input type="text" id="search-dual-feedback" placeholder="Search sessions by student, counselor, or notes..." />
+                  <input type="text" id="search-dual-feedback" aria-label="Search session feedback" placeholder="Search sessions by student, counselor, or notes..." />
                 </div>
                 <button type="button" class="btn-secondary" onclick="exportDualFeedbackCSV()" style="white-space: nowrap;">
                   <i class="bx bx-download"></i>
@@ -1490,7 +1490,7 @@
                     <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 11px; padding: 3px 8px; border-radius: 12px; font-weight: 600;">Live Enforced</span>
                   </div>
                   <p style="font-size: 13px; color: #94a3b8; line-height: 1.5; max-width: 720px; margin: 0;">
-                    Manage which students are eligible for 1-on-1 counselor sessions. Students match either by having an official university domain (e.g. <code>@ves.ac.in</code>) or by being explicitly whitelisted in the Bypass list (e.g. <code>jmalani54@gmail.com</code>).
+                    Manage which students are eligible for 1-on-1 counselor sessions. Students match either by having an official university domain (e.g. <code>@ves.ac.in</code>) or by being explicitly whitelisted in the Bypass list (e.g. <code>student@example.com</code>).
                   </p>
                 </div>
                 <!-- Quick Stats Strip -->
@@ -1516,7 +1516,7 @@
                   <i class="bx bx-check-shield text-teal"></i> Test Email Access:
                 </span>
                 <div style="display: flex; gap: 8px; flex: 1; min-width: 280px; max-width: 500px;">
-                  <input type="email" id="input-test-access-email" placeholder="e.g. jmalani54@gmail.com or student@ves.ac.in" style="flex: 1; font-size: 12px; padding: 8px 12px; border-radius: 8px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: white;" />
+                  <input type="email" id="input-test-access-email" aria-label="Email to check" placeholder="e.g. student@example.com or student@ves.ac.in" style="flex: 1; font-size: 12px; padding: 8px 12px; border-radius: 8px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: white;" />
                   <button type="button" id="btn-test-access-email" class="btn-secondary small" style="font-size: 12px; padding: 8px 14px;">Verify</button>
                 </div>
                 <div id="test-access-result" style="font-size: 12px; font-weight: 600;"></div>
@@ -1546,7 +1546,7 @@
                 <!-- Search Domains -->
                 <div class="search-box" style="margin-bottom: 14px;">
                   <i class="bx bx-search"></i>
-                  <input type="text" id="search-allowed-domains" placeholder="Filter allowed domains..." style="font-size: 12px;" />
+                  <input type="text" id="search-allowed-domains" aria-label="Filter allowed domains" placeholder="Filter allowed domains..." style="font-size: 12px;" />
                 </div>
 
                 <!-- Domains Table -->
@@ -1590,7 +1590,7 @@
                 <!-- Search Bypass Emails -->
                 <div class="search-box" style="margin-bottom: 14px;">
                   <i class="bx bx-search"></i>
-                  <input type="text" id="search-bypass-emails" placeholder="Filter bypass student emails..." style="font-size: 12px;" />
+                  <input type="text" id="search-bypass-emails" aria-label="Filter bypass emails" placeholder="Filter bypass student emails..." style="font-size: 12px;" />
                 </div>
 
                 <!-- Bypass Emails Table -->
@@ -2379,7 +2379,7 @@
           <form id="form-add-bypass-email" novalidate style="display: flex; flex-direction: column; gap: 16px;">
             <div class="form-group">
               <label for="input-new-bypass-email" style="font-size: 13px; font-weight: 600; color: white;">Student Email Address <span style="color: #ef4444;">*</span></label>
-              <input type="email" id="input-new-bypass-email" class="form-input" placeholder="e.g. jmalani54@gmail.com" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 10px; border-radius: 8px; width: 100%; font-size: 13px;" />
+              <input type="email" id="input-new-bypass-email" class="form-input" placeholder="e.g. student@example.com" required style="background: rgba(15, 23, 42, 0.6); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 10px; border-radius: 8px; width: 100%; font-size: 13px;" />
               <span style="font-size: 11px; color: #94a3b8; margin-top: 4px; display: block;">This specific user will bypass university domain restrictions and be permitted to book sessions.</span>
             </div>
             <div class="form-group">
