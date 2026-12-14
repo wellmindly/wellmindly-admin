@@ -277,7 +277,7 @@ function showAppDialog({
   cancelText = 'Cancel',
   danger = false,
   icon,
-  details = null, // [[label, value], ...] shown as a read-only list under the message
+  details = null, // [[label, value], ...] shown as a read-only list under the message; an array value shows as chips
   input = null // { label, placeholder, required, multiline, maxLength, minLength, errorText, value }
 } = {}) {
   return new Promise((resolve) => {
@@ -321,7 +321,24 @@ function showAppDialog({
         dt.textContent = label;
         const dd = document.createElement('dd');
         dd.style.cssText = 'margin: 2px 0 0; color: #e2e8f0; white-space: pre-wrap; word-break: break-word;';
-        dd.textContent = value || 'Not provided';
+        if (Array.isArray(value)) {
+          // A list (areas of expertise) shows as chips; textContent keeps it inert.
+          if (value.length) {
+            const chips = document.createElement('div');
+            chips.className = 'expertise-chips';
+            value.forEach(v => {
+              const chip = document.createElement('span');
+              chip.className = 'expertise-chip';
+              chip.textContent = v;
+              chips.append(chip);
+            });
+            dd.append(chips);
+          } else {
+            dd.textContent = 'Not provided';
+          }
+        } else {
+          dd.textContent = value || 'Not provided';
+        }
         dl.append(dt, dd);
       });
       dl.firstElementChild.style.marginTop = '0';
@@ -3683,7 +3700,7 @@ function counselorVettingDetails(c) {
     ['Email', u.email],
     ['Phone', c.phone],
     ['Credentials', c.credentials],
-    ['Specializations', Array.isArray(c.specializations) ? c.specializations.join(', ') : ''],
+    ['Areas of expertise', counselorExpertiseLabels(c)],
     ['Time zone', u.timezone],
     ['Bio', c.bio],
     ['Profile created', c.createdAt ? formatDateString(c.createdAt) : '']
@@ -3701,7 +3718,7 @@ function renderUnderReviewCounselors() {
     const u = c.user || {};
     const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Counselor';
     const initials = `${u.firstName?.[0] || ''}${u.lastName?.[0] || ''}`.toUpperCase() || 'C';
-    const specs = Array.isArray(c.specializations) ? c.specializations.join(', ') : '';
+    const areas = counselorExpertiseLabels(c);
     return `
       <tr>
         <td>
@@ -3715,7 +3732,7 @@ function renderUnderReviewCounselors() {
         </td>
         <td>
           <span class="badge-credentials" style="font-size: 11px; padding: 3px 8px;">${escapeHtml(c.credentials || 'Not provided')}</span>
-          <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 4px;">${escapeHtml(specs)}</div>
+          ${expertiseChipsHtml(areas)}
         </td>
         <td><span style="font-size: 12px; color: #cbd5e1; display: block; max-width: 320px; white-space: normal; line-height: 1.4;">${escapeHtml((c.bio || 'No bio provided').slice(0, 160))}${(c.bio || '').length > 160 ? '…' : ''}</span></td>
         <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${formatDateString(c.createdAt)}</span></td>
@@ -5603,6 +5620,26 @@ window.deleteTalkRoom = async function(roomId) {
   }
 };
 
+// A counselor's areas of expertise (C-24), as labels in the order the API gives.
+// The API sends `expertise: [{key, label}]` from the fixed list; an older backend
+// only sends `specializations` (strings), which is the fallback.
+function counselorExpertiseLabels(c) {
+  if (!c) return [];
+  if (Array.isArray(c.expertise)) {
+    return c.expertise.map(e => (e && typeof e.label === 'string' ? e.label.trim() : '')).filter(Boolean);
+  }
+  if (Array.isArray(c.specializations)) {
+    return c.specializations.filter(s => typeof s === 'string').map(s => s.trim()).filter(Boolean);
+  }
+  return [];
+}
+
+// The labels as chips. Every label is escaped: it comes from the server.
+function expertiseChipsHtml(labels) {
+  if (!labels.length) return '';
+  return `<div class="expertise-chips">${labels.map(l => `<span class="expertise-chip">${escapeHtml(l)}</span>`).join('')}</div>`;
+}
+
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -6234,7 +6271,8 @@ function renderCounselorAvailabilitySlots() {
       return {
         name,
         role: c.credentials || 'Clinical Counselor',
-        special: c.specializations?.join(' & ') || (u?.email || 'Student Support'),
+        expertise: counselorExpertiseLabels(c),
+        special: u?.email || 'Student Support',
         avatarUrl: c.avatarUrl || null,
         booked,
         total,
@@ -6298,7 +6336,7 @@ function renderCounselorAvailabilitySlots() {
             ${avatarHtml(c.avatarUrl, initials, { size: 32, radius: "8px", gradient: c.color, fontSize: 11 })}
             <div>
               <strong style="color: white; font-size: 12.5px; display: block;">${escapeHtml(c.name)}</strong>
-              <span style="font-size: 10.5px; color: rgba(255,255,255,0.4);">${escapeHtml(c.special)}</span>
+              ${c.expertise?.length ? expertiseChipsHtml(c.expertise) : `<span style="font-size: 10.5px; color: rgba(255,255,255,0.4);">${escapeHtml(c.special)}</span>`}
             </div>
           </div>
           <span style="font-size: 10px; font-weight: 700; color: ${isNearFull ? '#fbbf24' : '#10b981'}; background: ${isNearFull ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)'}; padding: 2px 6px; border-radius: 4px;">
@@ -7372,13 +7410,13 @@ window.exportCounselorsCSV = async function() {
     formatCounselorDisplayName(c.user, c.credentials),
     c.user?.email || 'N/A',
     c.credentials || 'General Counseling',
-    Array.isArray(c.specializations) ? c.specializations.join('; ') : (c.specializations || 'N/A'),
+    counselorExpertiseLabels(c).join('; ') || 'N/A',
     c.status || 'ACTIVE',
     c.user?.timezone || 'UTC',
     c._count?.sessions || 0,
     (c.bio || '').replace(/\r?\n/g, ' ')
   ]);
-  downloadCSV('wellmindly-counselor-roster', ['Counselor ID', 'Full Name', 'Email Address', 'Credentials', 'Specializations', 'Account Status', 'Timezone', 'Completed Sessions', 'Bio Summary'], rows);
+  downloadCSV('wellmindly-counselor-roster', ['Counselor ID', 'Full Name', 'Email Address', 'Credentials', 'Areas of Expertise', 'Account Status', 'Timezone', 'Completed Sessions', 'Bio Summary'], rows);
 };
 
 // 6. Master Calendar Sessions CSV

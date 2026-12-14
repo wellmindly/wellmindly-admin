@@ -2556,6 +2556,27 @@ body {
   border: 1px solid hsl(var(--color-critical) / 0.3);
 }
 
+.expertise-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  max-width: 320px;
+}
+
+.expertise-chip {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
 .badge-credentials {
   background: hsl(var(--accent-indigo) / 0.12);
   color: hsl(var(--accent-indigo));
