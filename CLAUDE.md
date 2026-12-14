@@ -27,8 +27,9 @@ npm run preview
 - The Policy Guide tab (`#tab-policies`) lists every policy and consent shown to users, with links to the live text. Each claim was checked against the code; when a policy, consent screen or rule changes in another repo, update its card and the "Checked against the apps" date.
 
 ## Rules for editing main.js
-- Any server-supplied value that goes into an `innerHTML` template must go through `escapeHtml()`. For values passed as JS arguments inside `onclick="..."`, use `escapeHtml(JSON.stringify(v))` (see the moderation rows). Prefer `textContent` for modals and toasts.
+- Any server-supplied value that goes into an `innerHTML` template must go through `escapeHtml()`. For values passed as JS arguments inside `onclick="..."`, use `jsArg(v)` (`escapeHtml(JSON.stringify(v))`); never `'${escapeHtml(v)}'`, which the browser decodes back to a quote. Ids in API paths go through `encodeURIComponent`. Prefer `textContent` for modals and toasts.
 - Public forms (`/contacts/university`, `/contacts/general`) accept raw HTML in name/message fields, so those fields are attacker-controlled when rendered here.
+- Static modals in `index.html` (`.modal-wrapper`) get dialog role, focus in, Tab trap, Escape and focus return from `setupStaticModals()`; give a new one a `.btn-close-modal` or a `data-modal-cancel` button so Escape works.
 - Destructive actions must call `confirmDialog` first (remove domain, delete room, delete session, suspend counselor are examples).
 
 ## Deploy
