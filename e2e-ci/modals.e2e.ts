@@ -5,6 +5,14 @@ import { test, expect, openTab } from "./fixtures";
    open, Tab stays inside, Escape closes it and focus returns to the opener.
    ========================================================================= */
 
+// Mock every /admin/shared call the page makes, so a 404 never switches it to the browser-only fallback.
+test.beforeEach(({ api }) => {
+  api
+    .json("GET", "/admin/shared/contact-status", { statuses: [] })
+    .json("GET", "/admin/shared/moderation-log", { entries: [], nextBefore: null })
+    .json("POST", "/admin/shared/import", { success: true, imported: {}, skipped: {} });
+});
+
 const STUDENT = { id: "st-1", firstName: "Riley", lastName: "Example", email: "riley@example.test", createdAt: "2026-11-01T00:00:00.000Z", dailyCheckins: [], quizResults: [] };
 
 test("student profile: focus in, Tab trapped, Escape closes and returns focus", async ({ page, api, signIn, pageErrors }) => {
@@ -33,6 +41,7 @@ test("student profile: focus in, Tab trapped, Escape closes and returns focus", 
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
   expect(pageErrors).toEqual([]);
+  await expect(page.locator(".local-only-banner")).toHaveCount(0);
 });
 
 test("access control: Escape cancels the remove-rule modal without deleting", async ({ page, api, signIn }) => {

@@ -5,6 +5,14 @@ import { test, expect } from "./fixtures";
    their card, and every search box and filter has an accessible name.
    ========================================================================= */
 
+// Mock every /admin/shared call the page makes, so a 404 never switches it to the browser-only fallback.
+test.beforeEach(({ api }) => {
+  api
+    .json("GET", "/admin/shared/contact-status", { statuses: [] })
+    .json("GET", "/admin/shared/moderation-log", { entries: [], nextBefore: null })
+    .json("POST", "/admin/shared/import", { success: true, imported: {}, skipped: {} });
+});
+
 test("at 375 px the Student Registry filters stay inside their card", async ({ page, api, signIn }) => {
   // A long university name widens the university select (its options come from the rows).
   api.json("GET", "/admin/students", {
@@ -26,7 +34,7 @@ test("at 375 px the Student Registry filters stay inside their card", async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
-test("every search box and filter select has an accessible name", async ({ page, signIn }) => {
+test("every search box and filter select has an accessible name", async ({ page, api, signIn }) => {
   await signIn();
   await page.goto("/");
   const unnamed = await page.evaluate(() =>
@@ -36,4 +44,5 @@ test("every search box and filter select has an accessible name", async ({ page,
   );
   expect(unnamed).toEqual([]);
   expect(await page.content()).not.toContain("gmail.com");
+  expect(api.calls.filter((c) => c.includes("/admin/shared/")).every((c) => /contact-status|moderation-log|import/.test(c))).toBe(true);
 });
