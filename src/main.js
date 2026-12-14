@@ -2185,7 +2185,7 @@ function renderStudentsTable() {
       <td>${riskPillHtml}</td>
       <td><span class="text-secondary" style="font-size: 12px;">${joinedDate}</span></td>
       <td class="text-right">
-        <button class="btn-view-details" onclick="openStudentDetails('${student.id}')">
+        <button class="btn-view-details" onclick="openStudentDetails(${jsArg(student.id)})">
           <i class="bx bx-user"></i> View Profile
         </button>
       </td>
@@ -2690,7 +2690,7 @@ function createQuizCardHtml(quiz) {
   const badgeStyle = getQuizCategoryStyle(quiz.category);
 
   return `
-    <div class="quiz-card" id="quiz-card-${quiz.id}">
+    <div class="quiz-card" id="quiz-card-${escapeHtml(quiz.id)}">
       <div class="quiz-card-header">
         <span class="quiz-category-badge" style="${badgeStyle}">${escapeHtml(quiz.category || 'General Assessment')}</span>
         <span style="font-size: 11px; color: hsl(var(--text-muted)); display: flex; align-items: center; gap: 4px;">
@@ -3015,7 +3015,7 @@ function renderFeedbackList() {
       <td>${isLegacy ? `<span class="status-chip indigo">${escapeHtml(survey.q4 || 'General')}</span>` : dash}</td>
       <td><p style="font-size: 12px; color: #cbd5e1; margin: 0; max-width: 240px; line-height: 1.4;">${shortQ1}</p></td>
       <td class="text-right">
-        <button class="btn-view-details" onclick="openSurveyModal('${escapeHtml(String(fb.id))}')" title="Inspect feedback details">
+        <button class="btn-view-details" onclick="openSurveyModal(${jsArg(fb.id)})" title="Inspect feedback details">
           <i class="bx bx-detail"></i> Inspect
         </button>
       </td>
@@ -3282,7 +3282,7 @@ function renderQuizSubmissionsTable() {
       <td><span ${colorStyle} style="font-weight: 600">${escapeHtml(classification)}</span></td>
       <td class="text-right">
         <!-- Re-use assessment details modal (passing full details since it parses correctly) -->
-        <button class="btn-view-details" onclick="openAssessmentSheetDirect('${res.id}')">
+        <button class="btn-view-details" onclick="openAssessmentSheetDirect(${jsArg(res.id)})">
           <i class="bx bx-file-find"></i> Review
         </button>
       </td>
@@ -3664,7 +3664,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
           <a href="mailto:${escapeHtml(item.email)}?subject=WellMindly%20Campus%20Partnership%20Discussion" class="btn-view-details" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;" title="Send Direct Outreach Email">
             <i class="bx bx-envelope"></i> Email
           </a>
-          <button class="btn-view-details" onclick="deleteInquiry('university', '${item.id}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete Request" aria-label="Delete partnership request">
+          <button class="btn-view-details" onclick="deleteInquiry('university', ${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="Delete Request" aria-label="Delete partnership request">
             <i class="bx bx-trash"></i>
           </button>
         </div>
@@ -3878,17 +3878,17 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
       <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${formatDateString(item.createdAt)}</span></td>
       <td class="text-right">
         <div style="display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
-          <button class="btn-view-details" onclick="openInquiryDetails('counselor', '${escapeHtml(item.id)}')" title="View details">
+          <button class="btn-view-details" onclick="openInquiryDetails('counselor', ${jsArg(item.id)})" title="View details">
             <i class="bx bx-show"></i> Details
           </button>
           ${item.conflictRole ? `
           <button class="btn-view-details" disabled aria-disabled="true" style="opacity: 0.45; cursor: not-allowed;" title="This email is already a ${escapeHtml(String(item.conflictRole).toLowerCase())} login, so it cannot also be a counselor login. Remove this row and invite them with a different email.">
             <i class="bx bx-send"></i> Invite
           </button>` : `
-          <button class="btn-view-details" onclick="approveCounselorApplication('${escapeHtml(item.id)}')" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #34d399;" title="${hasInvite ? 'Send a fresh setup link' : 'Approve & send invitation setup email'}">
+          <button class="btn-view-details" onclick="approveCounselorApplication(${jsArg(item.id)})" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #34d399;" title="${hasInvite ? 'Send a fresh setup link' : 'Approve & send invitation setup email'}">
             <i class="bx bx-send"></i> ${hasInvite ? 'Resend Invite' : 'Invite'}
           </button>`}
-          <button class="btn-view-details" onclick="removeCounselorApplicant('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="${isInvitation ? 'Revoke invitation and remove' : 'Remove from Counselor Applications'}" aria-label="${isInvitation ? 'Revoke and remove counselor invitation' : 'Remove counselor application'}">
+          <button class="btn-view-details" onclick="removeCounselorApplicant(${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;" title="${isInvitation ? 'Revoke invitation and remove' : 'Remove from Counselor Applications'}" aria-label="${isInvitation ? 'Revoke and remove counselor invitation' : 'Remove counselor application'}">
             <i class="bx ${isInvitation ? 'bx-user-x' : 'bx-trash'}"></i>
           </button>
         </div>
@@ -4266,7 +4266,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
             <a href="mailto:${escapeHtml(item.email)}?subject=Re:%20${encodeURIComponent(item.subject || 'WellMindly Support Inquiry')}" class="btn-view-details" style="background: rgba(99, 102, 241, 0.15); border-color: rgba(99, 102, 241, 0.3); color: #818cf8; text-decoration: none; display: inline-flex; align-items: center;" title="Direct Email Reply" aria-label="Reply by email">
               <i class="bx bx-reply"></i>
             </a>
-            <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444;" title="Delete Inquiry" aria-label="Delete inquiry">
+            <button class="btn-view-details" onclick="deleteInquiry('general', ${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444;" title="Delete Inquiry" aria-label="Delete inquiry">
               <i class="bx bx-trash"></i>
             </button>
           </div>
@@ -4339,7 +4339,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
 
       row.innerHTML = `
         <td style="text-align: center;">
-          <input type="checkbox" class="table-checkbox subscriber-check" value="${item.id}" onchange="toggleSelectSubscriber('${item.id}', this.checked)" />
+          <input type="checkbox" class="table-checkbox subscriber-check" value="${escapeHtml(item.id)}" onchange="toggleSelectSubscriber(${jsArg(item.id)}, this.checked)" />
         </td>
         <td>
           <div style="display: flex; align-items: center; gap: 8px;">
@@ -4351,7 +4351,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
         <td>${formatContactCategory(item.subject)}</td>
         <td><span class="cell-date">${formatDateString(item.createdAt)}</span></td>
         <td class="text-right">
-          <button class="btn-view-details" onclick="deleteInquiry('general', '${item.id}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444; padding: 5px 10px; font-size: 11.5px;" title="Remove Subscriber">
+          <button class="btn-view-details" onclick="deleteInquiry('general', ${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.3); color: #ef4444; padding: 5px 10px; font-size: 11.5px;" title="Remove Subscriber">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
@@ -4623,14 +4623,14 @@ function openInquiryDetails(type, id) {
       <p style="flex: 1 1 100%; margin: 0; font-size: 12px; color: #fca5a5;">
         <i class="bx bx-error-circle"></i> ${escapeHtml(item.email)} is already a ${escapeHtml(String(item.conflictRole).toLowerCase())} login, so it cannot also be a counselor login. Remove this row and invite them with a different email (a work address is best).
       </p>` : ''}
-      <button class="btn-secondary" onclick="removeCounselorApplicant('${escapeHtml(item.id)}')" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.4); color: #ef4444; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+      <button class="btn-secondary" onclick="removeCounselorApplicant(${jsArg(item.id)})" style="background: rgba(220, 38, 38, 0.15); border-color: rgba(220, 38, 38, 0.4); color: #ef4444; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
         <i class="bx ${item.source === 'invitation' ? 'bx-user-x' : 'bx-trash'}"></i> ${item.source === 'invitation' ? 'Revoke & Remove' : 'Remove'}
       </button>
       ${item.conflictRole ? '' : `
-      <button class="btn-secondary" onclick="requestCounselorDocs('${escapeHtml(item.id)}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+      <button class="btn-secondary" onclick="requestCounselorDocs(${jsArg(item.id)})" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
         <i class="bx bx-file-find"></i> Request Certificates & Docs
       </button>
-      <button class="btn-primary" onclick="approveCounselorApplication('${escapeHtml(item.id)}')" style="background: #10b981; border: none; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
+      <button class="btn-primary" onclick="approveCounselorApplication(${jsArg(item.id)})" style="background: #10b981; border: none; padding: 8px 14px; display: flex; align-items: center; gap: 6px;">
         <i class="bx ${(item.source === 'invitation' || item.invitationId) ? 'bx-send' : 'bx-check-shield'}"></i> ${(item.source === 'invitation' || item.invitationId) ? 'Resend Invitation' : 'Approve & Onboard Counselor'}
       </button>`}
     `;
@@ -5052,7 +5052,7 @@ function renderAdminRoomsList(rooms) {
           ${escapeHtml(room.description || 'No description provided')}
         </div>
       </div>
-      <button onclick="deleteTalkRoom('${room.id}')" title="Delete Support Room" aria-label="${escapeHtml('Delete room ' + room.name)}" class="btn-secondary" style="padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1); color: #f87171; cursor: pointer; display: flex; align-items: center;">
+      <button onclick="deleteTalkRoom(${jsArg(room.id)})" title="Delete Support Room" aria-label="${escapeHtml('Delete room ' + room.name)}" class="btn-secondary" style="padding: 5px 8px; border-radius: 6px; font-size: 11px; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1); color: #f87171; cursor: pointer; display: flex; align-items: center;">
         <i class="bx bx-trash"></i>
       </button>
     </div>
@@ -5180,25 +5180,25 @@ function renderFlaggedQueue() {
         <td class="text-right">
           <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end;">
             <div style="display: flex; gap: 4px;">
-              <button onclick="resolveModeration('note', '${note.id}', 'approve', ${noteContentSafe})" class="btn-primary small" style="background: #10b981; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
+              <button onclick="resolveModeration('note', ${jsArg(note.id)}, 'approve', ${noteContentSafe})" class="btn-primary small" style="background: #10b981; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
                 <i class="bx bx-check"></i> Approve
               </button>
-              <button onclick="resolveModeration('note', '${note.id}', 'reject', ${noteContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
+              <button onclick="resolveModeration('note', ${jsArg(note.id)}, 'reject', ${noteContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
                 <i class="bx bx-x"></i> Reject
               </button>
             </div>
             <div style="display: flex; gap: 4px;">
-              <button onclick="escalateModeration('note', '${note.id}', 'counselor', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
+              <button onclick="escalateModeration('note', ${jsArg(note.id)}, 'counselor', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
                 <i class="bx bx-user-voice"></i> Escalate: Counselor
               </button>
-              <button onclick="escalateModeration('note', '${note.id}', 'crisis', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
+              <button onclick="escalateModeration('note', ${jsArg(note.id)}, 'crisis', ${noteContentSafe}, ${nickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
                 <i class="bx bx-shield-quarter"></i> Escalate: Crisis
               </button>
             </div>
-            <button onclick="toggleEscalationHistory('${note.id}')" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
+            <button onclick="toggleEscalationHistory(${jsArg(note.id)})" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
               <i class="bx bx-history"></i> Escalation history
             </button>
-            <div id="esc-history-${note.id}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
+            <div id="esc-history-${escapeHtml(note.id)}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
           </div>
         </td>
       </tr>
@@ -5252,25 +5252,25 @@ function renderFlaggedQueue() {
         <td class="text-right">
           <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end;">
             <div style="display: flex; gap: 4px;">
-              <button onclick="resolveModeration('reply', '${reply.id}', 'approve', ${replyContentSafe})" class="btn-primary small" style="background: #10b981; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
+              <button onclick="resolveModeration('reply', ${jsArg(reply.id)}, 'approve', ${replyContentSafe})" class="btn-primary small" style="background: #10b981; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
                 <i class="bx bx-check"></i> Approve
               </button>
-              <button onclick="resolveModeration('reply', '${reply.id}', 'reject', ${replyContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
+              <button onclick="resolveModeration('reply', ${jsArg(reply.id)}, 'reject', ${replyContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
                 <i class="bx bx-x"></i> Reject
               </button>
             </div>
             <div style="display: flex; gap: 4px;">
-              <button onclick="escalateModeration('reply', '${reply.id}', 'counselor', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
+              <button onclick="escalateModeration('reply', ${jsArg(reply.id)}, 'counselor', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(122, 91, 147, 0.2); border: 1px solid rgba(122, 91, 147, 0.4); color: #c084fc; padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Escalate to the counselor team (audited, team is emailed)">
                 <i class="bx bx-user-voice"></i> Escalate: Counselor
               </button>
-              <button onclick="escalateModeration('reply', '${reply.id}', 'crisis', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
+              <button onclick="escalateModeration('reply', ${jsArg(reply.id)}, 'crisis', ${replyContentSafe}, ${replyNickSafe})" class="btn-secondary small" style="background: rgba(220, 38, 38, 0.25); border: 1px solid rgba(220, 38, 38, 0.6); color: #fca5a5; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Escalate to the crisis team (audited, team is emailed)">
                 <i class="bx bx-shield-quarter"></i> Escalate: Crisis
               </button>
             </div>
-            <button onclick="toggleEscalationHistory('${reply.id}')" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
+            <button onclick="toggleEscalationHistory(${jsArg(reply.id)})" class="btn-secondary small" style="padding: 3px 6px; border-radius: 4px; font-size: 10px; cursor: pointer;" title="Show escalations recorded for this post">
               <i class="bx bx-history"></i> Escalation history
             </button>
-            <div id="esc-history-${reply.id}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
+            <div id="esc-history-${escapeHtml(reply.id)}" class="hidden" style="max-width: 260px; text-align: left; font-size: 10.5px;"></div>
           </div>
         </td>
       </tr>
@@ -5640,6 +5640,11 @@ function expertiseChipsHtml(labels) {
   return `<div class="expertise-chips">${labels.map(l => `<span class="expertise-chip">${escapeHtml(l)}</span>`).join('')}</div>`;
 }
 
+/** A value passed as a JS string argument inside an inline onclick="..." attribute. */
+function jsArg(v) {
+  return escapeHtml(JSON.stringify(v === null || v === undefined ? '' : String(v)));
+}
+
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -5695,11 +5700,11 @@ async function fetchAdminCounselors() {
         </td>
         <td class="text-right">
           <div style="display: inline-flex; gap: 6px; align-items: center;">
-          <button class="btn-secondary small" onclick="toggleCounselorStatus('${escapeHtml(c.id)}', '${c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}')" style="padding: 6px 10px; font-size: 11px;">
+          <button class="btn-secondary small" onclick="toggleCounselorStatus(${jsArg(c.id)}, '${c.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'}')" style="padding: 6px 10px; font-size: 11px;">
             <i class="bx ${c.status === 'ACTIVE' ? 'bx-block' : 'bx-check-circle'}"></i>
             <span>${c.status === 'ACTIVE' ? 'Suspend' : (c.status === 'UNDER_REVIEW' ? 'Approve' : 'Activate')}</span>
           </button>
-          <button class="btn-secondary small" onclick="removeCounselorFromDirectory('${escapeHtml(c.id)}')" title="Remove from Counselor Directory" aria-label="Remove ${escapeHtml(c.user?.email || 'counselor')} from Counselor Directory" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.08);">
+          <button class="btn-secondary small" onclick="removeCounselorFromDirectory(${jsArg(c.id)})" title="Remove from Counselor Directory" aria-label="Remove ${escapeHtml(c.user?.email || 'counselor')} from Counselor Directory" style="padding: 6px 10px; font-size: 11px; color: #f87171; border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.08);">
             <i class="bx bx-trash"></i>
           </button>
           </div>
@@ -6463,13 +6468,13 @@ function renderMasterCalendar() {
 
         <div>
           <div style="display: flex; gap: 6px; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06);">
-            <button class="btn-view-details" onclick="openAppointmentModal('${s.id}')" style="flex: 1; justify-content: center; font-size: 11.5px;">
+            <button class="btn-view-details" onclick="openAppointmentModal(${jsArg(s.id)})" style="flex: 1; justify-content: center; font-size: 11.5px;">
               <i class="bx bx-detail"></i> Inspect Details
             </button>
             <a href="${escapeHtml(roomLink)}" target="_blank" class="btn-view-details" style="background: rgba(5, 149, 157, 0.2); border-color: rgba(5, 149, 157, 0.4); color: #2dd4bf; text-decoration: none; display: inline-flex; align-items: center; padding: 6px 10px;" title="Launch Telehealth Video Room">
               <i class="bx bx-video"></i>
             </a>
-            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 6px 10px;" title="Reschedule Session">
+            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal(${jsArg(s.id)})" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8; padding: 6px 10px;" title="Reschedule Session">
               <i class="bx bx-calendar-edit"></i>
             </button>` : ''}
           </div>
@@ -6518,9 +6523,9 @@ function renderMasterCalendar() {
         </td>
         <td class="text-right">
           <div style="display: flex; gap: 6px; justify-content: flex-end;">
-            <button class="btn-view-details" onclick="openAppointmentModal('${s.id}')">Inspect</button>
-            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal('${s.id}')" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8;">Move</button>` : ''}
-            <button class="btn-view-details" onclick="deleteSessionAdmin('${s.id}')" title="Remove session" aria-label="Remove session" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
+            <button class="btn-view-details" onclick="openAppointmentModal(${jsArg(s.id)})">Inspect</button>
+            ${canReschedule ? `<button class="btn-view-details" onclick="openRescheduleModal(${jsArg(s.id)})" style="background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.4); color: #818cf8;">Move</button>` : ''}
+            <button class="btn-view-details" onclick="deleteSessionAdmin(${jsArg(s.id)})" title="Remove session" aria-label="Remove session" style="background: rgba(220, 38, 38, 0.2); border-color: rgba(220, 38, 38, 0.4); color: #ef4444;"><i class="bx bx-trash"></i></button>
           </div>
         </td>
       `;
@@ -6627,11 +6632,11 @@ window.openRescheduleModal = function(sessionId) {
       counselorSelect.innerHTML = activeCounselors.map(c => {
         const u = c.user;
         const name = formatCounselorDisplayName(u, c.credentials);
-        return `<option value="${c.id}">${escapeHtml(name)} (${escapeHtml(c.credentials || 'Counselor')})</option>`;
+        return `<option value="${escapeHtml(c.id)}">${escapeHtml(name)} (${escapeHtml(c.credentials || 'Counselor')})</option>`;
       }).join('');
     } else if (session.counselor) {
       const cName = session.counselor.user ? formatCounselorDisplayName(session.counselor.user, session.counselor.credentials) : 'Assigned Counselor';
-      counselorSelect.innerHTML = `<option value="${session.counselor.id}">${escapeHtml(cName)}</option>`;
+      counselorSelect.innerHTML = `<option value="${escapeHtml(session.counselor.id)}">${escapeHtml(cName)}</option>`;
     }
     const currentCId = session.counselorId || session.counselor?.id;
     if (currentCId) counselorSelect.value = currentCId;
@@ -6832,7 +6837,7 @@ function renderAllowedDomainsTable() {
           <span style="color: #94a3b8; font-size: 12px;">${formattedDate}</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small btn-delete-domain" data-id="${item.id}" data-domain="${escapeHtml(item.domain)}" title="Delete domain" aria-label="Remove allowed domain" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
+          <button class="btn-secondary small btn-delete-domain" data-id="${escapeHtml(item.id)}" data-domain="${escapeHtml(item.domain)}" title="Delete domain" aria-label="Remove allowed domain" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
@@ -6896,7 +6901,7 @@ function renderBypassEmailsTable() {
           <span style="color: #94a3b8; font-size: 12px;">${formattedDate}</span>
         </td>
         <td class="text-right">
-          <button class="btn-secondary small btn-delete-bypass" data-id="${item.id}" data-email="${escapeHtml(item.email)}" title="Delete bypass account" aria-label="Remove bypass email" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
+          <button class="btn-secondary small btn-delete-bypass" data-id="${escapeHtml(item.id)}" data-email="${escapeHtml(item.email)}" title="Delete bypass account" aria-label="Remove bypass email" style="color: #f87171; border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); font-size: 11px; padding: 5px 10px;">
             <i class="bx bx-trash"></i> Remove
           </button>
         </td>
