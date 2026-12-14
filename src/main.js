@@ -2400,7 +2400,7 @@ function renderStudentDossierQuizzes(student) {
 
   if (pageItems.length === 0) {
     container.innerHTML = `
-      <div style="text-align:center; padding: 24px; color: rgba(255,255,255,0.4); font-size: 12px;">
+      <div style="text-align:center; padding: 24px; color: rgba(255,255,255,0.5); font-size: 12px;">
         <i class="bx bx-book-content" style="font-size: 24px; display:block; margin-bottom: 6px; color: var(--color-plum);"></i>
         No screening assessment submissions found.
       </div>
@@ -2559,7 +2559,7 @@ function renderPaginationControls(elementId, currentPage, totalPages, onPageChan
     if (p === '...') {
       const ellipsis = document.createElement('span');
       ellipsis.className = 'btn-page-ellipsis';
-      ellipsis.style.cssText = 'padding: 0 6px; display: inline-flex; align-items: center; color: rgba(255,255,255,0.4); font-size: 13px;';
+      ellipsis.style.cssText = 'padding: 0 6px; display: inline-flex; align-items: center; color: rgba(255,255,255,0.5); font-size: 13px;';
       ellipsis.textContent = '...';
       container.appendChild(ellipsis);
     } else {
@@ -2916,7 +2916,7 @@ function renderFeedbackList() {
   if (pageItems.length === 0) {
     listEl.innerHTML = `
       <tr>
-        <td colspan="7" style="text-align: center; padding: 36px; color: rgba(255, 255, 255, 0.4)">
+        <td colspan="7" style="text-align: center; padding: 36px; color: rgba(255, 255, 255, 0.5)">
           <i class="bx bx-message-square-detail" style="font-size: 28px; margin-bottom: 8px; display: block; color: hsl(var(--primary-teal));"></i>
           No feedback responses match the active search and filter criteria.
         </td>
@@ -2998,7 +2998,7 @@ function renderFeedbackList() {
           </div>
           <div>
             <div style="font-weight: 700; color: white; font-size: 13px;">${escapeHtml(studentName)}</div>
-            <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(studentEmail)}</div>
+            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(studentEmail)}</div>
           </div>
         </div>
       </td>
@@ -3227,7 +3227,7 @@ function renderQuizSubmissionsTable() {
   if (pageItems.length === 0) {
     listEl.innerHTML = `
       <tr>
-        <td colspan="5" style="text-align: center; padding: 24px; color: rgba(255, 255, 255, 0.4)">
+        <td colspan="5" style="text-align: center; padding: 24px; color: rgba(255, 255, 255, 0.5)">
           <i class="bx bx-notepad" style="font-size: 24px; margin-bottom: 8px; display: block"></i>
           No submissions match your search or filters.
         </td>
@@ -3268,7 +3268,7 @@ function renderQuizSubmissionsTable() {
     row.innerHTML = `
       <td>
         <div style="font-weight: 700; color: white">${escapeHtml(studentName)}</div>
-        <div style="font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px">${escapeHtml(studentEmail)}</div>
+        <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-top: 2px">${escapeHtml(studentEmail)}</div>
       </td>
       <td><span class="text-secondary">${date}</span></td>
       <td><strong>${escapeHtml(res.overallScore)} / ${escapeHtml(activeQuiz.maxScore)}</strong></td>
@@ -3405,7 +3405,7 @@ async function openAssessmentSheet(resultId) {
   // Render Answers TABLE
   answersTableBody.innerHTML = '';
   if (!answers) {
-    answersTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:rgba(255,255,255,0.4)">No detailed answers saved in this result.</td></tr>';
+    answersTableBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:rgba(255,255,255,0.5)">No detailed answers saved in this result.</td></tr>';
     return;
   }
 
@@ -3608,7 +3608,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
   const displayItems = (q || filterStage) ? filtered.slice((config.page - 1) * config.pageSize, config.page * config.pageSize) : filtered;
 
   if (displayItems.length === 0) {
-    listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:36px; color: rgba(255,255,255,0.4);">No institutional partnership requests matching criteria.</td></tr>`;
+    listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:36px; color: rgba(255,255,255,0.5);">No institutional partnership requests matching criteria.</td></tr>`;
     renderPaginationControls('university-contact-pagination', config.page, totalPages, page => {
       pagState.universityContacts.page = page;
       fetchUniversityContacts();
@@ -3640,7 +3640,7 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
           </div>
           <div>
             <strong style="color: white; font-size: 13px;">${escapeHtml(item.universityName)}</strong>
-            <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(item.phone || 'Phone pending')}</div>
+            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(item.phone || 'Phone pending')}</div>
           </div>
         </div>
       </td>
@@ -3719,7 +3719,7 @@ function renderUnderReviewCounselors() {
             ${avatarHtml(c.avatarUrl, initials)}
             <div>
               <strong style="color: white; font-size: 13px;">${escapeHtml(name)}</strong>
-              <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(u.email || '')}</div>
+              <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(u.email || '')}</div>
             </div>
           </div>
         </td>
@@ -3807,7 +3807,7 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
   const displayItems = (q || cat) ? filtered.slice((config.page - 1) * config.pageSize, config.page * config.pageSize) : filtered;
 
   if (displayItems.length === 0) {
-    listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:36px; color: rgba(255,255,255,0.4);">No counselor applications matching filters.</td></tr>`;
+    listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:36px; color: rgba(255,255,255,0.5);">No counselor applications matching filters.</td></tr>`;
     renderPaginationControls('counselor-contact-pagination', config.page, totalPages, page => {
       pagState.counselorContacts.page = page;
       fetchCounselorContacts();
@@ -3821,7 +3821,7 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
     const stage = item.stage || 'NEW_APPLICATION';
     const isInvitation = item.source === 'invitation';
     const hasInvite = isInvitation || stage === 'INVITE_SENT' || stage === 'INVITE_EXPIRED' || Boolean(item.invitationId);
-    const sentLine = item.stageUpdatedAt ? `<span style="font-size: 9.5px; color: rgba(255,255,255,0.4);">Sent: ${formatDateString(item.stageUpdatedAt)}</span>` : '';
+    const sentLine = item.stageUpdatedAt ? `<span style="font-size: 9.5px; color: rgba(255,255,255,0.5);">Sent: ${formatDateString(item.stageUpdatedAt)}</span>` : '';
     const badge = (bg, color, border, icon, label) => `<span class="badge" style="font-size: 11px; background: ${bg}; color: ${color}; border: 1px solid ${border}; padding: 3px 8px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; width: fit-content;"><i class="bx ${icon}"></i> ${label}</span>`;
     let stageHtml;
     if (stage === 'DOCS_REQUESTED') {
@@ -3856,7 +3856,7 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
           ${avatarHtml(null, initials, { gradient: 'linear-gradient(135deg, hsl(var(--primary-plum)), #3b82f6)' })}
           <div>
             <strong style="color: white; font-size: 13px;">${escapeHtml(item.name)}</strong>
-            <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${isInvitation ? 'Direct invitation' : escapeHtml(item.phone || 'Phone pending')}</div>
+            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${isInvitation ? 'Direct invitation' : escapeHtml(item.phone || 'Phone pending')}</div>
           </div>
         </div>
       </td>
@@ -4208,7 +4208,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
     const displayItems = (q || filterStatus) ? filtered.slice((config.page - 1) * config.pageSize, config.page * config.pageSize) : filtered;
 
     if (displayItems.length === 0) {
-      listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:48px 24px; color: rgba(255,255,255,0.4);"><i class='bx bx-check-circle' style='font-size: 32px; display: block; margin-bottom: 8px; color: #10b981;'></i>No active visitor support inquiries. All messages addressed.</td></tr>`;
+      listEl.innerHTML = `<tr><td colspan="7" class="text-secondary" style="text-align:center; padding:48px 24px; color: rgba(255,255,255,0.5);"><i class='bx bx-check-circle' style='font-size: 32px; display: block; margin-bottom: 8px; color: #10b981;'></i>No active visitor support inquiries. All messages addressed.</td></tr>`;
       renderPaginationControls('general-contact-pagination', config.page, totalPages, page => {
         pagState.generalContacts.page = page;
         fetchGeneralContacts();
@@ -4318,7 +4318,7 @@ function renderGeneralContacts(totalCount = state.generalContacts.length) {
     const displayItems = q ? filtered.slice((config.page - 1) * config.pageSize, config.page * config.pageSize) : filtered;
 
     if (displayItems.length === 0) {
-      listEl.innerHTML = `<tr><td colspan="6" class="text-secondary" style="text-align:center; padding:48px 24px; color: rgba(255,255,255,0.4);"><i class='bx bx-news' style='font-size: 32px; display: block; margin-bottom: 8px; color: #818cf8;'></i>No newsletter subscribers found.</td></tr>`;
+      listEl.innerHTML = `<tr><td colspan="6" class="text-secondary" style="text-align:center; padding:48px 24px; color: rgba(255,255,255,0.5);"><i class='bx bx-news' style='font-size: 32px; display: block; margin-bottom: 8px; color: #818cf8;'></i>No newsletter subscribers found.</td></tr>`;
       renderPaginationControls('general-contact-pagination', config.page, totalPages, page => {
         pagState.generalContacts.page = page;
         fetchGeneralContacts();
@@ -4501,7 +4501,7 @@ function openInquiryDetails(type, id) {
           <span style="font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 6px;">
             <i class='bx bx-git-branch' style="color: ${stageColors[currentStage] || '#c084fc'};"></i> Onboarding Stage
           </span>
-          ${item.stageUpdatedAt ? `<span style="font-size: 10.5px; color: rgba(255,255,255,0.4);">Updated: ${formatDateString(item.stageUpdatedAt)}</span>` : ''}
+          ${item.stageUpdatedAt ? `<span style="font-size: 10.5px; color: rgba(255,255,255,0.5);">Updated: ${formatDateString(item.stageUpdatedAt)}</span>` : ''}
         </div>
         <span style="font-size: 12px; font-weight: 700; color: ${stageColors[currentStage] || '#c084fc'};" title="Updated automatically from invitations and account activation">${escapeHtml(item.stageLabel || currentStage)}</span>
       </div>
@@ -4519,7 +4519,7 @@ function openInquiryDetails(type, id) {
           <ul style="margin: 0; padding-left: 18px; font-size: 12px; color: #fde68a;">
             ${(item.details?.requestedDocs || ['Degree Certificate', 'Identity Document', 'Practice Standing License']).map(d => `<li>${escapeHtml(d)}</li>`).join('')}
           </ul>
-          ${item.stageUpdatedAt ? `<div style="margin-top: 6px; font-size: 10px; color: rgba(255,255,255,0.4);">Dispatched on: ${formatDateString(item.stageUpdatedAt)}</div>` : ''}
+          ${item.stageUpdatedAt ? `<div style="margin-top: 6px; font-size: 10px; color: rgba(255,255,255,0.5);">Dispatched on: ${formatDateString(item.stageUpdatedAt)}</div>` : ''}
         </div>
       ` : currentStage === 'INVITE_SENT' ? `
         <div style="margin-top: 12px; padding: 10px 12px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 8px;">
@@ -4529,7 +4529,7 @@ function openInquiryDetails(type, id) {
           <div style="font-size: 12px; color: #bfdbfe;">
             Applicant was sent an activation invitation link to complete counselor portal profile registration.
           </div>
-          ${item.stageUpdatedAt ? `<div style="margin-top: 6px; font-size: 10px; color: rgba(255,255,255,0.4);">Invitation sent on: ${formatDateString(item.stageUpdatedAt)}</div>` : ''}
+          ${item.stageUpdatedAt ? `<div style="margin-top: 6px; font-size: 10px; color: rgba(255,255,255,0.5);">Invitation sent on: ${formatDateString(item.stageUpdatedAt)}</div>` : ''}
         </div>
       ` : ''}
     `;
@@ -5030,7 +5030,7 @@ function renderAdminRoomsList(rooms) {
   }
 
   if (!rooms || rooms.length === 0) {
-    container.innerHTML = `<div style="color: rgba(255,255,255,0.4); text-align: center; padding: 16px; font-size: 12px;">No active support channels.</div>`;
+    container.innerHTML = `<div style="color: rgba(255,255,255,0.5); text-align: center; padding: 16px; font-size: 12px;">No active support channels.</div>`;
     return;
   }
 
@@ -5154,7 +5154,7 @@ function renderFlaggedQueue() {
         </td>
         <td>
           <div style="font-weight: 700; color: white; font-size: 12.5px;">${escapeHtml(note.room?.name || 'General Support')}</div>
-          <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px;">${formatDateString(note.createdAt)} &middot; ${escapeHtml(waitingLabel(note.createdAt))}</div>
+          <div style="font-size: 10px; color: rgba(255,255,255,0.5); margin-top: 2px;">${formatDateString(note.createdAt)} &middot; ${escapeHtml(waitingLabel(note.createdAt))}</div>
         </td>
         <td>
           <span style="font-size: 12px; font-weight: 600; color: #a78bfa;">${escapeHtml(note.nickname || 'Peer')}</span>
@@ -5173,7 +5173,7 @@ function renderFlaggedQueue() {
         <td class="text-right">
           <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end;">
             <div style="display: flex; gap: 4px;">
-              <button onclick="resolveModeration('note', ${jsArg(note.id)}, 'approve', ${noteContentSafe})" class="btn-primary small" style="background: #10b981; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
+              <button onclick="resolveModeration('note', ${jsArg(note.id)}, 'approve', ${noteContentSafe})" class="btn-primary small" style="background: #047857; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
                 <i class="bx bx-check"></i> Approve
               </button>
               <button onclick="resolveModeration('note', ${jsArg(note.id)}, 'reject', ${noteContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
@@ -5223,8 +5223,8 @@ function renderFlaggedQueue() {
         </td>
         <td>
           <div style="font-weight: 700; color: white; font-size: 12.5px;">${escapeHtml(reply.note?.room?.name || 'Peer Chat')}</div>
-          <div style="font-size: 10px; color: rgba(255,255,255,0.4); margin-top: 2px;">${escapeHtml(waitingLabel(reply.createdAt))}</div>
-          <div style="font-size: 10px; color: rgba(255,255,255,0.4); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;">
+          <div style="font-size: 10px; color: rgba(255,255,255,0.5); margin-top: 2px;">${escapeHtml(waitingLabel(reply.createdAt))}</div>
+          <div style="font-size: 10px; color: rgba(255,255,255,0.5); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;">
             Parent: "${escapeHtml(reply.note?.content || '')}"
           </div>
         </td>
@@ -5245,7 +5245,7 @@ function renderFlaggedQueue() {
         <td class="text-right">
           <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-end;">
             <div style="display: flex; gap: 4px;">
-              <button onclick="resolveModeration('reply', ${jsArg(reply.id)}, 'approve', ${replyContentSafe})" class="btn-primary small" style="background: #10b981; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
+              <button onclick="resolveModeration('reply', ${jsArg(reply.id)}, 'approve', ${replyContentSafe})" class="btn-primary small" style="background: #047857; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Keep visible and clear flag">
                 <i class="bx bx-check"></i> Approve
               </button>
               <button onclick="resolveModeration('reply', ${jsArg(reply.id)}, 'reject', ${replyContentSafe})" class="btn-secondary small" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 4px 8px; border-radius: 4px; font-size: 10.5px; cursor: pointer;" title="Mute and hide from peer rooms">
@@ -5515,7 +5515,7 @@ function renderModerationAuditLog() {
         <td><span style="color: #cbd5e1; font-size: 12px;">${escapeHtml(log.contentExcerpt)}</span></td>
         <td>${moderationActionBadge(legacyModerationAction(log.action), log.action)}</td>
         <td><span style="color: rgba(255,255,255,0.6); font-size: 11.5px;">${escapeHtml(log.note)}</span></td>
-        <td><span style="color: rgba(255,255,255,0.4); font-size: 11px;">This browser<br>${escapeHtml(formatDateTime(log.resolvedAt))}</span></td>
+        <td><span style="color: rgba(255,255,255,0.5); font-size: 11px;">This browser<br>${escapeHtml(formatDateTime(log.resolvedAt))}</span></td>
       </tr>
     `).join('');
     return;
@@ -5546,7 +5546,7 @@ function renderModerationAuditLog() {
         <td>${e.hasNote === true
           ? `<span style="color: rgba(255,255,255,0.7); font-size: 11.5px;" title="The note text is kept in the escalation history, not in this log"><i class='bx bx-note'></i> Note recorded</span>`
           : '<span style="color: rgba(255,255,255,0.3); font-size: 11.5px;">\u2014</span>'}</td>
-        <td><span style="color: rgba(255,255,255,0.75); font-size: 11.5px;">${escapeHtml(who)}</span><br><span style="color: rgba(255,255,255,0.4); font-size: 11px;">${escapeHtml(formatDateTime(e.createdAt))}</span></td>
+        <td><span style="color: rgba(255,255,255,0.75); font-size: 11.5px;">${escapeHtml(who)}</span><br><span style="color: rgba(255,255,255,0.5); font-size: 11px;">${escapeHtml(formatDateTime(e.createdAt))}</span></td>
       </tr>
     `;
   }).join('');
@@ -5762,7 +5762,7 @@ async function fetchAdminCounselors() {
   updateCounselorAppKpis();
 
   if (counselors.length === 0) {
-    tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-20 text-secondary" style="padding: 32px; color: rgba(255,255,255,0.4);">No counselors provisioned yet. Click "Invite New Counselor" to begin.</td></tr>`;
+    tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-20 text-secondary" style="padding: 32px; color: rgba(255,255,255,0.5);">No counselors provisioned yet. Click "Invite New Counselor" to begin.</td></tr>`;
     return;
   }
 
@@ -6414,7 +6414,7 @@ function renderCounselorAvailabilitySlots() {
 
   if (counselors.length === 0) {
     container.innerHTML = `
-      <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); padding: 14px; border-radius: 10px; grid-column: 1 / -1; text-align: center; color: rgba(255,255,255,0.4); font-size: 12px;">
+      <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); padding: 14px; border-radius: 10px; grid-column: 1 / -1; text-align: center; color: rgba(255,255,255,0.5); font-size: 12px;">
         No active counselors registered yet.
       </div>
     `;
@@ -6433,7 +6433,7 @@ function renderCounselorAvailabilitySlots() {
             ${avatarHtml(c.avatarUrl, initials, { size: 32, radius: "8px", gradient: c.color, fontSize: 11 })}
             <div>
               <strong style="color: white; font-size: 12.5px; display: block;">${escapeHtml(c.name)}</strong>
-              ${c.expertise?.length ? expertiseChipsHtml(c.expertise) : `<span style="font-size: 10.5px; color: rgba(255,255,255,0.4);">${escapeHtml(c.special)}</span>`}
+              ${c.expertise?.length ? expertiseChipsHtml(c.expertise) : `<span style="font-size: 10.5px; color: rgba(255,255,255,0.5);">${escapeHtml(c.special)}</span>`}
             </div>
           </div>
           <span style="font-size: 10px; font-weight: 700; color: ${isNearFull ? '#fbbf24' : '#10b981'}; background: ${isNearFull ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)'}; padding: 2px 6px; border-radius: 4px;">
@@ -6540,7 +6540,7 @@ function renderMasterCalendar() {
               </div>
               <div>
                 <strong style="color: white; font-size: 13.5px; display: block;">${escapeHtml(studentName)}</strong>
-                <span style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(studentEmail)}</span>
+                <span style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(studentEmail)}</span>
               </div>
             </div>
             ${statusBadge}
@@ -6603,7 +6603,7 @@ function renderMasterCalendar() {
       tr.innerHTML = `
         <td>
           <strong style="color: white; font-size: 13px;">${escapeHtml(studentName)}</strong>
-          <div style="font-size: 11px; color: rgba(255,255,255,0.4);">${escapeHtml(studentEmail)}</div>
+          <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${escapeHtml(studentEmail)}</div>
         </td>
         <td><span class="cell-primary">${escapeHtml(counselorName)}</span></td>
         <td><span style="font-size: 12px; color: #cbd5e1;">${formatDateString(s.startTime)} ${new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></td>

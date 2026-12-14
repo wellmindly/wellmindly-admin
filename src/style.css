@@ -50,7 +50,7 @@
   
   --text-primary: 215, 30%, 96%;
   --text-secondary: 215, 15%, 70%;
-  --text-muted: 215, 12%, 48%;
+  --text-muted: 215, 12%, 56%; /* 5.2:1 or more on the dark surfaces; 48% was 4.0:1 */
   
   --color-green: 155, 65%, 44%;
   
