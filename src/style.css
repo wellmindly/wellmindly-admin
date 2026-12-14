@@ -1384,6 +1384,8 @@ body {
 .filter-dropdowns-group select,
 .dropdown-filter-group select,
 .select-wrapper select {
+  max-width: 100%; /* a long option label pushed the select past the card on phones */
+  min-width: 0;
   padding: 10px 14px;
   background: rgba(11, 15, 23, 0.7);
   border: 1px solid hsl(var(--border-glass));
