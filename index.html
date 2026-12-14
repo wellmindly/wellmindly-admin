@@ -2312,7 +2312,7 @@
             </div>
           </div>
           <div class="app-dialog-actions">
-            <button type="button" id="btn-custom-alert-ok" class="btn-primary app-dialog-confirm" onclick="closeCustomAlertModal()">OK</button>
+            <button type="button" id="btn-custom-alert-ok" data-modal-cancel class="btn-primary app-dialog-confirm" onclick="closeCustomAlertModal()">OK</button>
           </div>
         </div>
       </div>
@@ -2328,7 +2328,7 @@
           <h3 style="font-size: 19px; font-weight: 800; color: white; margin-bottom: 8px;">Sign Out of Portal?</h3>
           <p style="font-size: 13px; color: #94A3B8; line-height: 1.5; margin-bottom: 24px;">You will need your administrator credentials to access the clinical command center again.</p>
           <div style="display: flex; gap: 12px; justify-content: center;">
-            <button type="button" class="btn-secondary" id="btn-cancel-logout" style="flex: 1; justify-content: center;">Cancel</button>
+            <button type="button" class="btn-secondary" id="btn-cancel-logout" data-modal-cancel style="flex: 1; justify-content: center;">Cancel</button>
             <button type="button" class="btn-primary" id="btn-confirm-logout" style="flex: 1; justify-content: center; background: linear-gradient(135deg, #DC2626, #B91C1C); border-color: rgba(239,68,68,0.4);">Sign Out</button>
           </div>
         </div>
@@ -2405,7 +2405,7 @@
           <h3 id="delete-access-rule-title" style="font-size: 18px; font-weight: 800; color: white; margin-bottom: 8px;">Remove Rule?</h3>
           <p id="delete-access-rule-desc" style="font-size: 13px; color: #94A3B8; line-height: 1.5; margin-bottom: 22px;">Are you sure you want to remove this access rule? Affected students will immediately lose university counseling booking privileges.</p>
           <div style="display: flex; gap: 12px; justify-content: center;">
-            <button type="button" class="btn-secondary" id="btn-cancel-delete-rule" style="flex: 1; justify-content: center;">Cancel</button>
+            <button type="button" class="btn-secondary" id="btn-cancel-delete-rule" data-modal-cancel style="flex: 1; justify-content: center;">Cancel</button>
             <button type="button" class="btn-primary" id="btn-confirm-delete-rule" style="flex: 1; justify-content: center; background: linear-gradient(135deg, #DC2626, #B91C1C); border-color: rgba(239,68,68,0.4);">Delete Rule</button>
           </div>
         </div>

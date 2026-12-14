@@ -831,15 +831,8 @@ function setupEventHandlers() {
     btnSubmitCreateRoom.addEventListener('click', createTalkRoom);
   }
 
-  // Escape key closes modals
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      closeStudentModal();
-      closeAssessmentModal();
-      closeSurveyModal();
-      closeInquiryModal();
-    }
-  });
+  // Static modals (index.html): dialog semantics, focus in, Tab trap, Escape, focus back.
+  setupStaticModals();
 
   // Global window exposure for dynamic HTML bindings
   window.closeStudentModal = closeStudentModal;
@@ -5638,6 +5631,105 @@ function counselorExpertiseLabels(c) {
 function expertiseChipsHtml(labels) {
   if (!labels.length) return '';
   return `<div class="expertise-chips">${labels.map(l => `<span class="expertise-chip">${escapeHtml(l)}</span>`).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Static modals in index.html (.modal-wrapper, not the app dialogs built by
+// showAppDialog, which manage themselves). Each one gets role="dialog" and a
+// label; on open, focus moves into it (unless the opener already put it there);
+// Tab stays inside the topmost one; Escape closes it through its own close or
+// cancel button, so each modal's close handler still runs; on close, focus
+// returns to the element that opened it.
+// ---------------------------------------------------------------------------
+const MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const modalOpeners = new WeakMap();
+
+function isOpenModal(el) {
+  return !el.classList.contains('hidden') && el.isConnected;
+}
+
+function topmostStaticModal() {
+  const open = Array.from(document.querySelectorAll('.modal-wrapper[data-static-modal]')).filter(isOpenModal);
+  if (open.length === 0) return null;
+  const z = (el) => parseInt(getComputedStyle(el).zIndex, 10) || 0;
+  // Highest z-index wins; on a tie the later one in the document is on top.
+  return open.reduce((top, el) => (z(el) >= z(top) ? el : top));
+}
+
+function visibleFocusables(root) {
+  return Array.from(root.querySelectorAll(MODAL_FOCUSABLE)).filter((el) => el.getClientRects().length > 0 && !el.closest('.hidden'));
+}
+
+function setupStaticModals() {
+  const wrappers = Array.from(document.querySelectorAll('.modal-wrapper')).filter((w) => !w.classList.contains('app-dialog') || w.id === 'modal-custom-alert');
+  wrappers.forEach((w) => {
+    w.setAttribute('data-static-modal', '');
+    if (!w.hasAttribute('role')) w.setAttribute('role', 'dialog');
+    w.setAttribute('aria-modal', 'true');
+    if (!w.hasAttribute('aria-labelledby')) {
+      const heading = w.querySelector('h2, h3');
+      if (heading) {
+        if (!heading.id) heading.id = `${w.id}-heading`;
+        w.setAttribute('aria-labelledby', heading.id);
+      }
+    }
+    let wasOpen = isOpenModal(w);
+    new MutationObserver(() => {
+      const nowOpen = isOpenModal(w);
+      if (nowOpen === wasOpen) return;
+      wasOpen = nowOpen;
+      if (nowOpen) {
+        const opener = document.activeElement;
+        if (opener && opener !== document.body && !w.contains(opener)) modalOpeners.set(w, opener);
+        // After the opener has filled the modal and maybe focused a field itself.
+        requestAnimationFrame(() => {
+          if (!isOpenModal(w) || w.contains(document.activeElement)) return;
+          const target = w.querySelector('[autofocus]') || w.querySelector('.btn-close-modal') || visibleFocusables(w)[0];
+          if (target) target.focus();
+        });
+      } else {
+        const opener = modalOpeners.get(w);
+        modalOpeners.delete(w);
+        const active = document.activeElement;
+        if (opener && opener.isConnected && (!active || active === document.body || w.contains(active))) {
+          opener.focus();
+        }
+      }
+    }).observe(w, { attributes: true, attributeFilter: ['class'] });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'Tab') return;
+    // An app dialog (confirmDialog etc.) on top handles its own keys.
+    if (Array.from(document.querySelectorAll('.modal-wrapper.app-dialog:not([data-static-modal])')).some(isOpenModal)) return;
+    const modal = topmostStaticModal();
+    if (!modal) return;
+    if (e.key === 'Escape') {
+      const closer = modal.querySelector('.btn-close-modal, [data-modal-cancel]');
+      if (closer) {
+        e.preventDefault();
+        closer.click();
+      }
+      return;
+    }
+    const items = visibleFocusables(modal);
+    if (items.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!modal.contains(document.activeElement)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
 }
 
 /** A value passed as a JS string argument inside an inline onclick="..." attribute. */
