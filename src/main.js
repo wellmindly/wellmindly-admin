@@ -3685,7 +3685,8 @@ function updateCounselorAppKpis() {
   // 50 most recent) plus finished profiles waiting for approval (UNDER_REVIEW). It used to count
   // only the second, so it said 0 while an application was waiting.
   const fresh = state.freshCounselorApps || { count: 0, more: false };
-  const pending = fresh.count + counselors.filter(c => c.status === 'UNDER_REVIEW').length;
+  const awaiting = Number.isFinite(state.underReviewTotal) ? state.underReviewTotal : counselors.filter(c => c.status === 'UNDER_REVIEW').length;
+  const pending = fresh.count + awaiting;
   set('kpi-counselor-apps-pending', fresh.more ? `${pending}+` : pending);
   set('kpi-counselor-apps-verified', counselors.filter(c => c.status === 'ACTIVE' || c.status === 'SUSPENDED').length);
   set('kpi-counselor-apps-active', counselors.filter(c => c.status === 'ACTIVE').length);
@@ -3748,14 +3749,16 @@ function renderUnderReviewCounselors() {
 // Counselor Apps tab: applications plus the directory (its KPI strip counts
 // UNDER_REVIEW / ACTIVE counselors from state.counselors).
 async function fetchCounselorApps() {
-  const [contactsOk, counsRes] = await Promise.all([
+  const [contactsOk, counsRes, underReview] = await Promise.all([
     fetchCounselorContacts(),
-    apiFetch('/v1/admin/counselors?limit=100').catch(() => null)
+    apiFetch('/v1/admin/counselors?limit=100').catch(() => null),
+    // Pending Review counts these from the server's total, as the Overview tile does, so the
+    // two always match (the list above stops at 100).
+    apiFetch('/v1/admin/counselors?status=UNDER_REVIEW&limit=1').catch(() => null)
   ]);
-  if (counsRes && counsRes.data) {
-    state.counselors = counsRes.data;
-    updateCounselorAppKpis();
-  }
+  state.underReviewTotal = underReview && underReview.meta && typeof underReview.meta.total === 'number' ? underReview.meta.total : null;
+  if (counsRes && counsRes.data) state.counselors = counsRes.data;
+  updateCounselorAppKpis();
   return contactsOk !== false && Boolean(counsRes);
 }
 
@@ -4980,7 +4983,8 @@ async function deleteInquiry(type, id) {
 function formatDateString(dateStr) {
   if (!dateStr) return 'N/A';
   const date = new Date(dateStr);
-  if (isNaN(date.getTime())) return dateStr;
+  // Never echo the input: callers put the result into HTML unescaped.
+  if (isNaN(date.getTime())) return 'Date unavailable';
   
   return date.toLocaleDateString('en-US', {
     month: 'short',
@@ -5188,10 +5192,13 @@ function renderFlaggedQueue() {
   // moves a post up); within a group the longest waiting first.
   const rank = moderationRank;
   const waited = i => { const t = new Date(i.createdAt).getTime(); return Number.isFinite(t) ? t : Infinity; };
-  const triage = isNote => (a, b) => (rank(b, isNote) - rank(a, isNote)) || (waited(a) - waited(b) || 0);
-  const filteredNotes = notes.filter(n => filterItem(n, true)).sort(triage(true));
-  const filteredReplies = replies.filter(r => filterItem(r, false)).sort(triage(false));
-  const totalVisible = filteredNotes.length + filteredReplies.length;
+  // Notes and replies are one queue, sorted once: a crisis reply must never sit below
+  // non-crisis notes (they used to be sorted and rendered as two separate lists, notes first).
+  const queue = [
+    ...notes.filter(n => filterItem(n, true)).map(item => ({ item, isNote: true })),
+    ...replies.filter(r => filterItem(r, false)).map(item => ({ item, isNote: false }))
+  ].sort((a, b) => (rank(b.item, b.isNote) - rank(a.item, a.isNote)) || (waited(a.item) - waited(b.item) || 0));
+  const totalVisible = queue.length;
 
   if (totalVisible === 0) {
     container.innerHTML = '';
@@ -5201,10 +5208,8 @@ function renderFlaggedQueue() {
 
   if (emptyState) emptyState.classList.add('hidden');
 
-  let html = '';
-
-  // Render flagged notes
-  filteredNotes.forEach(note => {
+  // One row per flagged note
+  const noteRow = note => {
     const reasonBadge = moderationBadge(note, true);
 
     // Passed as JS string arguments inside onclick="...". Escaping HTML first
@@ -5215,7 +5220,7 @@ function renderFlaggedQueue() {
     const noteContentSafe = escapeHtml(JSON.stringify(note.content || ''));
     const nickSafe = escapeHtml(JSON.stringify(note.nickname || 'Anonymous Peer'));
 
-    html += `
+    return `
       <tr>
         <td>
           <span class="status-chip teal">Note</span>
@@ -5264,17 +5269,17 @@ function renderFlaggedQueue() {
         </td>
       </tr>
     `;
-  });
+  };
 
-  // Render flagged replies
-  filteredReplies.forEach(reply => {
+  // One row per flagged reply
+  const replyRow = reply => {
     const reasonBadge = moderationBadge(reply, false);
 
     // See noteContentSafe above: JS string literal first, then HTML-escape.
     const replyContentSafe = escapeHtml(JSON.stringify(reply.content || ''));
     const replyNickSafe = escapeHtml(JSON.stringify(reply.nickname || 'Anonymous Peer'));
 
-    html += `
+    return `
       <tr>
         <td>
           <span class="status-chip amber">Reply</span>
@@ -5326,8 +5331,9 @@ function renderFlaggedQueue() {
         </td>
       </tr>
     `;
-  });
+  };
 
+  const html = queue.map(q => (q.isNote ? noteRow(q.item) : replyRow(q.item))).join('');
   container.innerHTML = html;
 }
 

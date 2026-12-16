@@ -47,10 +47,34 @@ test("Dual feedback: no invented Dr. prefix, and Session Date is the session's d
   expect(pageErrors).toEqual([]);
 });
 
+test("an invalid date is never echoed into the page", async ({ page, api, signIn }) => {
+  mockShared(api);
+  // No digits: Chrome parses "...=1" as a year and would print a date.
+  const evil = `<img src=x onerror="window.__xss=true">`;
+  api.json("GET", "/v1/admin/feedback", {
+    success: true,
+    data: {
+      studentToCounselor: [{ id: "sf1", rating: 5, comments: "", createdAt: evil, session: { startTime: evil, student: { firstName: "Sam", lastName: "S" } }, counselor: { user: { firstName: "C", lastName: "C" } } }],
+      counselorToStudent: [],
+    },
+  });
+  await signIn();
+  await page.goto("/");
+  await openTab(page, "dual-feedback");
+  const row = page.locator("#student-to-counselor-table-body tr").first();
+  await expect(row).toContainText("Date unavailable");
+  await expect(row.locator("img")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
+});
+
 test("Counselor Apps: Pending Review counts a new application, and the phone appears once", async ({ page, api, signIn, pageErrors }) => {
   mockShared(api);
   api
-    .json("GET", "/v1/admin/counselors", { data: [], meta: { total: 0 } })
+    // Profiles awaiting approval come from the server's total (status=UNDER_REVIEW), as on Overview.
+    .on("GET", "/v1/admin/counselors", (route) => {
+      const underReview = new URL(route.request().url()).searchParams.get("status") === "UNDER_REVIEW";
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: [], meta: { total: underReview ? 2 : 0 } }) });
+    })
     .json("GET", "/contacts/counselor", {
       requests: [{ id: "app-1", name: "Avery Applicant", email: "avery@example.test", phone: "+1 555 0100", credentials: "MSW", createdAt: "2026-12-10T10:00:00.000Z" }],
       total: 1,
@@ -59,7 +83,8 @@ test("Counselor Apps: Pending Review counts a new application, and the phone app
   await page.goto("/");
   await openTab(page, "counselors");
 
-  await expect(page.locator("#kpi-counselor-apps-pending")).toHaveText("1");
+  // 1 new application + 2 profiles awaiting approval (server total; the directory page is empty).
+  await expect(page.locator("#kpi-counselor-apps-pending")).toHaveText("3");
   const row = page.locator("#counselor-contact-list tr", { hasText: "Avery Applicant" });
   await expect(row.getByText("+1 555 0100")).toHaveCount(1);
   await expect(row).not.toContainText("Phone pending");
@@ -99,8 +124,9 @@ test.describe("moderation badges and totals", () => {
 
     const crisis = rows.filter({ hasText: "CrisisReply" });
     await expect(crisis).toContainText("Crisis flag");
-    // Notes are listed before replies; among the replies the crisis one comes before the held one.
-    await expect(rows.nth(1)).toContainText("CrisisReply");
+    // One queue: the crisis reply first, then the reported note, then the held reply.
+    await expect(rows.nth(0)).toContainText("CrisisReply");
+    await expect(rows.nth(1)).toContainText("User Reported");
     await expect(rows.nth(2)).toContainText("Held");
 
     // "User Reported" filter: the reported note only, never a held reply.
@@ -111,6 +137,21 @@ test.describe("moderation badges and totals", () => {
     // Every post is loaded: no "showing N of M".
     await expect(page.locator("#flagged-showing")).toBeHidden();
     expect(pageErrors).toEqual([]);
+  });
+
+  test("a crisis reply comes before every non-crisis note, however many there are", async ({ page, api, signIn }) => {
+    const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+    // Review repro: reported notes waiting longer than the crisis reply used to fill the top.
+    const plain = Array.from({ length: 40 }, (_, i) => ({ ...reportedNote, id: `n-${i}`, nickname: `Plain${i}`, createdAt: ago(100 - i) }));
+    mockQueue(api, { flaggedNotes: plain, flaggedReplies: [{ ...crisisReply, createdAt: ago(1) }], totals: { notes: 40, replies: 1 } });
+    await signIn();
+    await page.goto("/");
+    await openTab(page, "moderation");
+    const rows = page.locator("#flagged-content-list > tr");
+    await expect(rows).toHaveCount(41);
+    await expect(rows.nth(0)).toContainText("CrisisReply");
+    await expect(rows.nth(0)).toContainText("Crisis flag");
+    await expect(rows.nth(1)).toContainText("Plain0");
   });
 
   test('a capped list says "showing N of M"', async ({ page, api, signIn }) => {
