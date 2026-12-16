@@ -143,11 +143,11 @@ test.describe("triage order, recall first", () => {
     const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
     mockQueue(api, {
       flaggedNotes: [
-        { ...NOTE, id: "a", nickname: "OldReport", isCrisis: false, isReported: true, moderationReason: "Reported by a peer", createdAt: ago(40) },
+        { ...NOTE, id: "a", nickname: "OldReport", status: "APPROVED", isCrisis: false, isReported: true, moderationReason: "Reported by a peer", createdAt: ago(40) },
         { ...NOTE, id: "b", nickname: "AiRisk", isCrisis: undefined, isReported: false, moderationReason: "Student may be at risk of self-harm", createdAt: ago(2) },
         { ...NOTE, id: "c", nickname: "FlagTrue", isCrisis: true, moderationReason: "Flagged", createdAt: ago(1) },
-        { ...NOTE, id: "d", nickname: "BadDate", isCrisis: false, isReported: true, moderationReason: "Reported", createdAt: "not-a-date" },
-        { ...NOTE, id: "e", nickname: "AiOther", isCrisis: false, isReported: false, moderationReason: "Muted automatically", createdAt: ago(3) },
+        { ...NOTE, id: "d", nickname: "BadDate", status: "APPROVED", isCrisis: false, isReported: true, moderationReason: "Reported", createdAt: "not-a-date" },
+        { ...NOTE, id: "e", nickname: "AiOther", status: "FLAGGED", isCrisis: false, isReported: false, moderationReason: "Flagged by the automatic check", createdAt: ago(3) },
       ],
       flaggedReplies: [],
     });

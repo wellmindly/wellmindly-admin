@@ -1535,7 +1535,9 @@ async function loadOverviewData() {
   if (metricsData) state.metrics = metricsData;
   if (talkMetrics) {
     state.talkMetrics = talkMetrics;
-    // The moderation queue holds FLAGGED and REJECTED (muted) posts; this is its size.
+    // The size of the moderation queue, counted by the server with the same filter as the list:
+    // FLAGGED and PENDING posts, notes still up after a user report, and automatic rejections no
+    // admin has reviewed yet (GET /admin/talk/metrics, backend #95).
     state.overviewCounts.talkFlagged = (talkMetrics.flaggedNotes || 0) + (talkMetrics.flaggedReplies || 0);
   }
   // Today strip inputs. null means "that request failed": the tile says so instead of showing a zero.
@@ -3679,7 +3681,13 @@ function renderUniversityContacts(totalCount = state.universityContacts.length) 
 function updateCounselorAppKpis() {
   const counselors = Array.isArray(state.counselors) ? state.counselors : [];
   const set = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
-  set('kpi-counselor-apps-pending', counselors.filter(c => c.status === 'UNDER_REVIEW').length);
+  // Pending Review: new applications nobody has answered yet (stage NEW_APPLICATION, among the
+  // 50 most recent) plus finished profiles waiting for approval (UNDER_REVIEW). It used to count
+  // only the second, so it said 0 while an application was waiting.
+  const fresh = state.freshCounselorApps || { count: 0, more: false };
+  const awaiting = Number.isFinite(state.underReviewTotal) ? state.underReviewTotal : counselors.filter(c => c.status === 'UNDER_REVIEW').length;
+  const pending = fresh.count + awaiting;
+  set('kpi-counselor-apps-pending', fresh.more ? `${pending}+` : pending);
   set('kpi-counselor-apps-verified', counselors.filter(c => c.status === 'ACTIVE' || c.status === 'SUSPENDED').length);
   set('kpi-counselor-apps-active', counselors.filter(c => c.status === 'ACTIVE').length);
   renderUnderReviewCounselors();
@@ -3741,19 +3749,31 @@ function renderUnderReviewCounselors() {
 // Counselor Apps tab: applications plus the directory (its KPI strip counts
 // UNDER_REVIEW / ACTIVE counselors from state.counselors).
 async function fetchCounselorApps() {
-  const [contactsOk, counsRes] = await Promise.all([
+  const [contactsOk, counsRes, underReview] = await Promise.all([
     fetchCounselorContacts(),
-    apiFetch('/v1/admin/counselors?limit=100').catch(() => null)
+    apiFetch('/v1/admin/counselors?limit=100').catch(() => null),
+    // Pending Review counts these from the server's total, as the Overview tile does, so the
+    // two always match (the list above stops at 100).
+    apiFetch('/v1/admin/counselors?status=UNDER_REVIEW&limit=1').catch(() => null)
   ]);
-  if (counsRes && counsRes.data) {
-    state.counselors = counsRes.data;
-    updateCounselorAppKpis();
-  }
+  state.underReviewTotal = underReview && underReview.meta && typeof underReview.meta.total === 'number' ? underReview.meta.total : null;
+  if (counsRes && counsRes.data) state.counselors = counsRes.data;
+  updateCounselorAppKpis();
   return contactsOk !== false && Boolean(counsRes);
 }
 
 async function fetchCounselorContacts() {
-  const data = await apiFetch(`/contacts/counselor?page=${pagState.counselorContacts.page}&limit=${pagState.counselorContacts.pageSize}`);
+  const [data, recent] = await Promise.all([
+    apiFetch(`/contacts/counselor?page=${pagState.counselorContacts.page}&limit=${pagState.counselorContacts.pageSize}`),
+    // Pending Review counts new applications too, as the Overview tile does: the 50 most recent.
+    apiFetch('/contacts/counselor?page=1&limit=50').catch(() => null)
+  ]);
+  if (recent && Array.isArray(recent.requests)) {
+    state.freshCounselorApps = {
+      count: recent.requests.filter(c => (c.stage || 'NEW_APPLICATION') === 'NEW_APPLICATION').length,
+      more: (recent.total || 0) > recent.requests.length
+    };
+  }
   if (!data || !data.requests) return false;
   state.counselorContacts = data.requests;
   renderCounselorContacts(data.total);
@@ -3856,12 +3876,12 @@ function renderCounselorContacts(totalCount = state.counselorContacts.length) {
           ${avatarHtml(null, initials, { gradient: 'linear-gradient(135deg, hsl(var(--primary-plum)), #3b82f6)' })}
           <div>
             <strong style="color: white; font-size: 13px;">${escapeHtml(item.name)}</strong>
-            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${isInvitation ? 'Direct invitation' : escapeHtml(item.phone || 'Phone pending')}</div>
+            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${isInvitation ? 'Direct invitation' : 'Application'}</div>
           </div>
         </div>
       </td>
       <td><span class="text-secondary" style="font-size: 12px;">${escapeHtml(item.email)}</span>${conflictHtml}</td>
-      <td><span class="text-secondary" style="font-size: 12px;">${escapeHtml(item.phone || 'N/A')}</span></td>
+      <td><span class="text-secondary" style="font-size: 12px;">${escapeHtml(item.phone || 'Not provided')}</span></td>
       <td>
         <span class="badge-credentials" style="font-size: 11px; background: rgba(122, 91, 147, 0.2); color: #c084fc; border: 1px solid rgba(122, 91, 147, 0.4); padding: 3px 8px; border-radius: 4px;">
           ${escapeHtml(item.credentials || (isInvitation ? 'Pending profile setup' : 'Credentials not provided'))}
@@ -4843,7 +4863,7 @@ function renderDualFeedback() {
       if (emptyStudent) emptyStudent.classList.add('hidden');
       filteredStudent.forEach(item => {
         const studentName = item.session?.student ? `${item.session.student.firstName} ${item.session.student.lastName}` : 'Student';
-        const counselorName = item.counselor?.user ? `Dr. ${item.counselor.user.firstName} ${item.counselor.user.lastName}` : 'Counselor';
+        const counselorName = item.counselor?.user ? `${item.counselor.user.firstName} ${item.counselor.user.lastName}`.trim() || 'Counselor' : 'Counselor';
         
         let stars = '';
         for (let i = 1; i <= 5; i++) {
@@ -4856,7 +4876,7 @@ function renderDualFeedback() {
           <td><span class="cell-primary">${escapeHtml(counselorName)}</span></td>
           <td><div style="display: flex; align-items: center; gap: 4px;">${stars} <span style="font-size: 11px; font-weight: 700; color: white; margin-left: 4px;">${item.rating}.0</span></div></td>
           <td><span style="font-size: 12.5px; color: #cbd5e1; line-height: 1.4;">${escapeHtml(item.comments || 'No written comment.')}</span></td>
-          <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${formatDateString(item.createdAt)}</span></td>
+          <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${sessionDateCell(item)}</span></td>
           <td class="text-right">
             <button class="btn-view-details" onclick="showToast('Session review verified by clinical supervisor.', 'info')">
               <i class="bx bx-check-shield"></i> Verified
@@ -4886,7 +4906,7 @@ function renderDualFeedback() {
       if (emptyCounselor) emptyCounselor.classList.add('hidden');
       filteredCounselor.forEach(item => {
         const studentName = item.session?.student ? `${item.session.student.firstName} ${item.session.student.lastName}` : 'Student';
-        const counselorName = item.counselor?.user ? `Dr. ${item.counselor.user.firstName} ${item.counselor.user.lastName}` : 'Counselor';
+        const counselorName = item.counselor?.user ? `${item.counselor.user.firstName} ${item.counselor.user.lastName}`.trim() || 'Counselor' : 'Counselor';
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -4894,7 +4914,7 @@ function renderDualFeedback() {
           <td><strong style="color: white; font-size: 13px;">${escapeHtml(studentName)}</strong></td>
           <td><span class="status-chip teal"><i class='bx bxs-star'></i> ${item.rating}/5</span></td>
           <td><span style="font-size: 12.5px; color: #cbd5e1; line-height: 1.4;">${escapeHtml(item.summaryNote || 'Clinical progress notes logged.')}</span></td>
-          <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${formatDateString(item.createdAt)}</span></td>
+          <td><span style="font-size: 12px; color: rgba(255,255,255,0.5);">${sessionDateCell(item)}</span></td>
           <td class="text-right">
             <button class="btn-view-details" onclick="showToast('Clinical progress entry saved in student profile.', 'info')">
               <i class="bx bx-file"></i> Clinical Log
@@ -4905,6 +4925,13 @@ function renderDualFeedback() {
       });
     }
   }
+}
+
+// "Session Date" is the session's start, not when the feedback was written (a review left the
+// next day used to show the next day).
+function sessionDateCell(item) {
+  const start = item.session?.startTime;
+  return start ? formatDateString(start) : 'Session date not recorded';
 }
 
 function closeInquiryModal() {
@@ -4956,7 +4983,8 @@ async function deleteInquiry(type, id) {
 function formatDateString(dateStr) {
   if (!dateStr) return 'N/A';
   const date = new Date(dateStr);
-  if (isNaN(date.getTime())) return dateStr;
+  // Never echo the input: callers put the result into HTML unescaped.
+  if (isNaN(date.getTime())) return 'Date unavailable';
   
   return date.toLocaleDateString('en-US', {
     month: 'short',
@@ -4991,7 +5019,9 @@ async function fetchTalkModerationData() {
 
   state.flaggedData = {
     notes: modData.flaggedNotes || modData.notes || [],
-    replies: modData.flaggedReplies || modData.replies || []
+    replies: modData.flaggedReplies || modData.replies || [],
+    // The true queue size (backend #95); the lists can be shorter. Absent on an older backend.
+    totals: modData.totals && Number.isFinite(modData.totals.notes) && Number.isFinite(modData.totals.replies) ? modData.totals : null
   };
   renderFlaggedQueue();
   return true;
@@ -5058,6 +5088,46 @@ function isCrisisLike(item) {
   return item.isCrisis === true || CRISIS_LIKE_RE.test(String(item.moderationReason || ''));
 }
 
+// Triage order, the same as the server's (backend services/moderationQueue.ts): crisis, then
+// flagged, then notes still up after a user report, then held (PENDING), then automatic rejections.
+// Replies cannot be reported as such: a reported reply is FLAGGED, and PENDING only means held
+// because the automatic review did not run.
+function moderationRank(item, isNote) {
+  if (isCrisisLike(item)) return 4;
+  if (item.status === 'FLAGGED') return 3;
+  if (isNote && item.isReported) return 2;
+  if (item.status === 'PENDING') return 1;
+  return 0;
+}
+
+const MOD_BADGES = {
+  crisis: ['red', 'Crisis flag'],
+  reported: ['amber', 'User Reported'],
+  flagged: ['amber', 'Flagged'],
+  pending: ['slate', 'Pending review'],
+  muted: ['slate', 'Muted']
+};
+// One badge per post, from the same facts as moderationRank. isCrisis (from the server) counts for
+// replies too; it used to be read for notes only.
+function moderationBadge(item, isNote) {
+  const key = isCrisisLike(item) ? 'crisis'
+    : (isNote && item.isReported) ? 'reported'
+    : item.status === 'FLAGGED' ? 'flagged'
+    : item.status === 'PENDING' ? 'pending'
+    : 'muted';
+  const [tone, label] = MOD_BADGES[key];
+  return `<span class="status-chip ${tone}"><span class="dot"></span> ${label}</span>`;
+}
+
+// The reason line under the badge. A user report stores its reason on the report, not on the
+// post, and this list does not include reports, so a reported note without a recorded reason
+// says only that a student reported it (it used to claim "Violates safety boundaries").
+function moderationReasonText(item, isNote) {
+  if (item.moderationReason) return item.moderationReason;
+  if (isNote && item.isReported) return 'Reported by a student (reason not shown here)';
+  return 'Flagged for review';
+}
+
 // "waiting 3h" for the moderation queue; empty-safe when the date is missing.
 function waitingLabel(iso) {
   const ms = Date.now() - new Date(iso).getTime();
@@ -5073,8 +5143,19 @@ function renderFlaggedQueue() {
   const emptyState = document.getElementById('flagged-empty-state');
   if (!container) return;
 
-  const { notes = [], replies = [] } = state.flaggedData || { notes: [], replies: [] };
+  const { notes = [], replies = [], totals = null } = state.flaggedData || { notes: [], replies: [] };
   const talkMetrics = state.talkMetrics;
+
+  // "Showing N of M": the server caps each list (crisis posts always included).
+  const showing = document.getElementById('flagged-showing');
+  if (showing) {
+    const loaded = notes.length + replies.length;
+    const total = totals ? totals.notes + totals.replies : loaded;
+    showing.textContent = total > loaded
+      ? `Showing the first ${loaded.toLocaleString()} of ${total.toLocaleString()} posts in the queue, most urgent first. More appear as these are resolved.`
+      : '';
+    showing.classList.toggle('hidden', !(total > loaded));
+  }
 
   // Update KPI metric counters
   if (talkMetrics) {
@@ -5098,7 +5179,8 @@ function renderFlaggedQueue() {
       return isCrisisLike(item);
     }
     if (filterReason === 'USER') {
-      return isNote ? item.isReported : item.status === 'PENDING';
+      // Only notes carry a report marker; a PENDING reply was held, not reported.
+      return isNote && item.isReported === true;
     }
     if (filterReason === 'PENDING') {
       return item.status === 'PENDING';
@@ -5106,14 +5188,17 @@ function renderFlaggedQueue() {
     return true;
   };
 
-  // Triage order: likely-crisis first (recall wins: broad match, a false alarm only moves a post up),
-  // then posts the AI flagged, then user reports; within a group the longest waiting first.
-  const rank = (i, isNote) => (isCrisisLike(i) ? 2 : ((isNote ? !i.isReported : i.status !== 'PENDING') ? 1 : 0));
+  // Triage order (moderationRank): likely-crisis first (recall wins: broad match, a false alarm only
+  // moves a post up); within a group the longest waiting first.
+  const rank = moderationRank;
   const waited = i => { const t = new Date(i.createdAt).getTime(); return Number.isFinite(t) ? t : Infinity; };
-  const triage = isNote => (a, b) => (rank(b, isNote) - rank(a, isNote)) || (waited(a) - waited(b) || 0);
-  const filteredNotes = notes.filter(n => filterItem(n, true)).sort(triage(true));
-  const filteredReplies = replies.filter(r => filterItem(r, false)).sort(triage(false));
-  const totalVisible = filteredNotes.length + filteredReplies.length;
+  // Notes and replies are one queue, sorted once: a crisis reply must never sit below
+  // non-crisis notes (they used to be sorted and rendered as two separate lists, notes first).
+  const queue = [
+    ...notes.filter(n => filterItem(n, true)).map(item => ({ item, isNote: true })),
+    ...replies.filter(r => filterItem(r, false)).map(item => ({ item, isNote: false }))
+  ].sort((a, b) => (rank(b.item, b.isNote) - rank(a.item, a.isNote)) || (waited(a.item) - waited(b.item) || 0));
+  const totalVisible = queue.length;
 
   if (totalVisible === 0) {
     container.innerHTML = '';
@@ -5123,21 +5208,9 @@ function renderFlaggedQueue() {
 
   if (emptyState) emptyState.classList.add('hidden');
 
-  let html = '';
-
-  // Render flagged notes
-  filteredNotes.forEach(note => {
-    const isCrisis = note.isCrisis || (note.moderationReason && note.moderationReason.toLowerCase().includes('crisis'));
-    const isUserReport = note.isReported;
-    
-    let reasonBadge = '';
-    if (isCrisis) {
-      reasonBadge = `<span class="status-chip red"><span class="dot"></span> AI Crisis Flag</span>`;
-    } else if (isUserReport) {
-      reasonBadge = `<span class="status-chip amber"><span class="dot"></span> User Reported</span>`;
-    } else {
-      reasonBadge = `<span class="status-chip slate"><span class="dot"></span> Muted / Pending</span>`;
-    }
+  // One row per flagged note
+  const noteRow = note => {
+    const reasonBadge = moderationBadge(note, true);
 
     // Passed as JS string arguments inside onclick="...". Escaping HTML first
     // and then backslashing ' did not work: escapeHtml turns ' into &#039;,
@@ -5147,7 +5220,7 @@ function renderFlaggedQueue() {
     const noteContentSafe = escapeHtml(JSON.stringify(note.content || ''));
     const nickSafe = escapeHtml(JSON.stringify(note.nickname || 'Anonymous Peer'));
 
-    html += `
+    return `
       <tr>
         <td>
           <span class="status-chip teal">Note</span>
@@ -5167,7 +5240,7 @@ function renderFlaggedQueue() {
         <td>
           <div>${reasonBadge}</div>
           <div style="font-size: 10.5px; color: rgba(255,255,255,0.5); margin-top: 4px; max-width: 170px;">
-            ${escapeHtml(note.moderationReason || 'Violates safety boundaries')}
+            ${escapeHtml(moderationReasonText(note, true))}
           </div>
         </td>
         <td class="text-right">
@@ -5196,27 +5269,17 @@ function renderFlaggedQueue() {
         </td>
       </tr>
     `;
-  });
+  };
 
-  // Render flagged replies
-  filteredReplies.forEach(reply => {
-    const isCrisis = reply.moderationReason && reply.moderationReason.toLowerCase().includes('crisis');
-    const isUserReport = reply.status === 'PENDING';
-
-    let reasonBadge = '';
-    if (isCrisis) {
-      reasonBadge = `<span class="status-chip red"><span class="dot"></span> AI Crisis Flag</span>`;
-    } else if (isUserReport) {
-      reasonBadge = `<span class="status-chip amber"><span class="dot"></span> User Reported</span>`;
-    } else {
-      reasonBadge = `<span class="status-chip slate"><span class="dot"></span> Muted / Pending</span>`;
-    }
+  // One row per flagged reply
+  const replyRow = reply => {
+    const reasonBadge = moderationBadge(reply, false);
 
     // See noteContentSafe above: JS string literal first, then HTML-escape.
     const replyContentSafe = escapeHtml(JSON.stringify(reply.content || ''));
     const replyNickSafe = escapeHtml(JSON.stringify(reply.nickname || 'Anonymous Peer'));
 
-    html += `
+    return `
       <tr>
         <td>
           <span class="status-chip amber">Reply</span>
@@ -5239,7 +5302,7 @@ function renderFlaggedQueue() {
         <td>
           <div>${reasonBadge}</div>
           <div style="font-size: 10.5px; color: rgba(255,255,255,0.5); margin-top: 4px; max-width: 170px;">
-            ${escapeHtml(reply.moderationReason || 'Flagged for review')}
+            ${escapeHtml(moderationReasonText(reply, false))}
           </div>
         </td>
         <td class="text-right">
@@ -5268,8 +5331,9 @@ function renderFlaggedQueue() {
         </td>
       </tr>
     `;
-  });
+  };
 
+  const html = queue.map(q => (q.isNote ? noteRow(q.item) : replyRow(q.item))).join('');
   container.innerHTML = html;
 }
 
