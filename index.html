@@ -1766,7 +1766,7 @@
                   <dt>Where it is shown</dt>
                   <dd>A banner on the student website and on each of the counselor, university and admin portals. The Android and iOS apps show no analytics prompt and no analytics setting, because they do not use analytics.</dd>
                   <dt>What it says</dt>
-                  <dd>On the websites, analytics (Google Analytics, plus Microsoft Clarity on the student, counselor and university portals) starts only after the person allows it. Clarity is never used in this admin console. The Android and iOS apps load neither Google Analytics nor Clarity, even if an older app version stored an "allow"; the Privacy Policy says the same.</dd>
+                  <dd>On the websites, analytics (Google Analytics) starts only after the person allows it. Microsoft Clarity is switched off in every app: the student website ships it disabled (<code>enableClarity: false</code>), and it never loads on the counselor, university or admin portals. The Android and iOS apps load neither Google Analytics nor Clarity, even if an older app version stored an "allow"; the Privacy Policy says the same.</dd>
                   <dt>How acceptance is recorded</dt>
                   <dd>In the browser only (<code>wellmindly_cookie_consent_v1</code>). It can be changed from the website footer, Profile &rsaquo; Privacy choices on the student website, or "Cookie &amp; Privacy Preferences" in this sidebar. There is nothing to record in the mobile apps.</dd>
                   <dt>Source</dt>
