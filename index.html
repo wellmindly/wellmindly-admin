@@ -1629,7 +1629,7 @@
                   <div class="pg-hero-title">
                     <span class="pg-hero-icon"><i class="bx bxs-book-content"></i></span>
                     <h3>Policy Guide</h3>
-                    <span class="pg-badge pg-badge-green">Checked against the apps: 11 Dec 2026</span>
+                    <span class="pg-badge pg-badge-green">Checked against the apps: 22 Dec 2026</span>
                   </div>
                   <p class="pg-lead">
                     Every policy, set of rules and consent screen that WellMindly asks students, counselors, university staff and admins to accept:
@@ -1670,7 +1670,7 @@
               <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student counselor university" style="border-left-color: #38bdf8;">
                 <div class="pg-card-head">
                   <h4>Privacy Policy</h4>
-                  <span class="pg-badge">Last updated 11 Dec 2026</span>
+                  <span class="pg-badge">Last updated 22 Dec 2026</span>
                 </div>
                 <div class="pg-chips"><span class="pg-chip">Students</span><span class="pg-chip pg-chip-dim">Linked from counselor and university cookie banners</span></div>
                 <dl class="pg-facts">
@@ -1759,18 +1759,18 @@
               <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student counselor university admin" style="border-left-color: #f59e0b;">
                 <div class="pg-card-head">
                   <h4>Cookie and analytics consent</h4>
-                  <span class="pg-badge">All four apps</span>
+                  <span class="pg-badge">Websites only, not the mobile apps</span>
                 </div>
                 <div class="pg-chips"><span class="pg-chip">Students</span><span class="pg-chip">Counselors</span><span class="pg-chip">University staff</span><span class="pg-chip">Admins</span></div>
                 <dl class="pg-facts">
                   <dt>Where it is shown</dt>
-                  <dd>A banner on the student website, a first-launch prompt in the Android and iOS apps, and a banner on each of the counselor, university and admin portals.</dd>
+                  <dd>A banner on the student website and on each of the counselor, university and admin portals. The Android and iOS apps show no analytics prompt and no analytics setting, because they do not use analytics.</dd>
                   <dt>What it says</dt>
-                  <dd>Analytics (Google Analytics, plus Microsoft Clarity on the student, counselor and university apps) starts only after the person allows it. Clarity is never used in this admin console.</dd>
+                  <dd>On the websites, analytics (Google Analytics) starts only after the person allows it. Microsoft Clarity is switched off in every app: the student website ships it disabled (<code>enableClarity: false</code>), and it never loads on the counselor, university or admin portals. The Android and iOS apps load neither Google Analytics nor Clarity, even if an older app version stored an "allow"; the Privacy Policy says the same.</dd>
                   <dt>How acceptance is recorded</dt>
-                  <dd>On the device only (<code>wellmindly_cookie_consent_v1</code>). It can be changed from the website footer, Profile &rsaquo; Privacy choices in the student app, or "Cookie &amp; Privacy Preferences" in this sidebar.</dd>
+                  <dd>In the browser only (<code>wellmindly_cookie_consent_v1</code>). It can be changed from the website footer, Profile &rsaquo; Privacy choices on the student website, or "Cookie &amp; Privacy Preferences" in this sidebar. There is nothing to record in the mobile apps.</dd>
                   <dt>Source</dt>
-                  <dd><code>CookieConsentBanner.tsx</code> in each portal, <code>wellmindly-admin/src/analytics.js</code></dd>
+                  <dd><code>CookieConsentBanner.tsx</code> in each portal, <code>wellmindly-frontend-student/src/lib/analytics.ts</code> (off in the native apps), <code>wellmindly-admin/src/analytics.js</code></dd>
                 </dl>
                 <div class="pg-actions">
                   <a class="btn-secondary small" href="https://wellmindly.com/privacy#google-services" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Privacy Policy, analytics section</a>
