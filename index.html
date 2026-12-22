@@ -1681,9 +1681,9 @@
                   <dt>Safety exception (Section 7)</dt>
                   <dd>If a student deletes a TalkMindly post that was flagged as a possible risk to their safety, it is hidden straight away from them and from other students. The safety team can still see the post and its replies for up to 90 days, so they can check on the student's safety. After 90 days it is removed. If the student deletes their account, the post is deleted with the account. The TalkMindly delete confirmation tells the student the same.</dd>
                   <dt>How acceptance is recorded</dt>
-                  <dd><span class="pg-warn">Not recorded.</span> Agreement is implied by continuing past the sign-in screen.</dd>
+                  <dd>On our server, with the policy version (its "Last updated" date) and the time: when a student signs up, and each time they sign in with email and password, Google or Apple (one record per version). Agreement is still given by continuing past the sign-in screen; a new version is recorded at the student's next sign-in, nobody is asked to accept it separately. If saving fails, sign-in still works and that sign-in is not recorded. A signed-in student's own records are returned by <code>GET /api/students/me/consents</code>; the student app does not show them yet.</dd>
                   <dt>Source</dt>
-                  <dd><code>wellmindly-frontend-student/src/pages/legal/legalContent.ts</code>; the 90-day removal is <code>purgeAuthorDeletedCrisisNotes()</code> in <code>wellmindly-backend</code>.</dd>
+                  <dd><code>wellmindly-frontend-student/src/pages/legal/legalContent.ts</code>; the 90-day removal is <code>purgeAuthorDeletedCrisisNotes()</code> in <code>wellmindly-backend</code>; acceptance records are <code>ConsentRecord</code>, versions in <code>wellmindly-backend/src/lib/policyVersions.ts</code> (change the date there with the text).</dd>
                 </dl>
                 <div class="pg-actions">
                   <a class="btn-secondary small" href="https://wellmindly.com/privacy" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Open Privacy Policy</a>
@@ -1703,9 +1703,9 @@
                   <dt>What it covers</dt>
                   <dd>Age 16 and over; WellMindly is not a medical, diagnostic or emergency service; TalkMindly community guidelines (section 4); AI features; students own their content; acceptable use; suspension; governed by UAE law.</dd>
                   <dt>How acceptance is recorded</dt>
-                  <dd><span class="pg-warn">Not recorded.</span> Agreement is implied by continuing.</dd>
+                  <dd>On our server, with the version and the time, together with the Privacy Policy (see that card): at sign-up and at each email, Google or Apple sign-in.</dd>
                   <dt>Source</dt>
-                  <dd><code>wellmindly-frontend-student/src/pages/legal/legalContent.ts</code></dd>
+                  <dd><code>wellmindly-frontend-student/src/pages/legal/legalContent.ts</code>; versions in <code>wellmindly-backend/src/lib/policyVersions.ts</code></dd>
                 </dl>
                 <div class="pg-actions">
                   <a class="btn-secondary small" href="https://wellmindly.com/terms" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external"></i> Open Terms of Service</a>
@@ -1837,8 +1837,8 @@
               </div>
 
               <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
-                <h4>Acceptance is not saved with a date and version</h4>
-                <p>Terms and Privacy acceptance is not stored at all; TalkMindly is a yes/no flag; WriteMindly is stored on the phone only. When a policy changes we cannot tell who accepted which version, or ask people to accept the new one. Needs a backend change (a consent record with policy, version and date).</p>
+                <h4>TalkMindly and WriteMindly consent are not saved with a date and version</h4>
+                <p>Terms and Privacy acceptance is now stored with its version and date. Still open: TalkMindly is a yes/no flag and WriteMindly is stored on the phone only, so for those we cannot tell who accepted which version. Nobody is asked to accept a new Terms or Privacy version on its own screen either: it is recorded at the next sign-in. Needs: the same consent record for TalkMindly and WriteMindly, and a decision on whether a new policy version needs its own prompt.</p>
               </div>
 
               <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
