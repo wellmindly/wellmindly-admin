@@ -1629,7 +1629,7 @@
                   <div class="pg-hero-title">
                     <span class="pg-hero-icon"><i class="bx bxs-book-content"></i></span>
                     <h3>Policy Guide</h3>
-                    <span class="pg-badge pg-badge-green">Checked against the apps: 23 Dec 2026</span>
+                    <span class="pg-badge pg-badge-green">Checked against the apps: 24 Dec 2026</span>
                   </div>
                   <p class="pg-lead">
                     Every policy, set of rules and consent screen that WellMindly asks students, counselors, university staff and admins to accept:
@@ -1670,18 +1670,18 @@
               <div class="glass-card policy-item-card pg-card" data-pg-section="user" data-audience="student counselor university" style="border-left-color: #38bdf8;">
                 <div class="pg-card-head">
                   <h4>Privacy Policy</h4>
-                  <span class="pg-badge">Last updated 23 Dec 2026</span>
+                  <span class="pg-badge">Last updated 24 Dec 2026</span>
                 </div>
                 <div class="pg-chips"><span class="pg-chip">Students</span><span class="pg-chip pg-chip-dim">Linked from counselor and university cookie banners</span></div>
                 <dl class="pg-facts">
                   <dt>Where it is shown</dt>
                   <dd>Sign-in and sign-up screen ("By continuing, you agree to our Terms of Service and Privacy Policy"), website footer, Profile &rsaquo; Privacy policy, the Delete account page, and the cookie banners on the counselor and university portals.</dd>
                   <dt>What it covers</dt>
-                  <dd>What we collect; that WriteMindly messages, TalkMindly posts and check-in scores are sent to Google Gemini; who we share with (AWS, Google, Apple, analytics, email provider); optional study details (year of study only, if the student gives it; faculty is not collected); nothing individual is shared with universities, which may see campus totals and trends built from many students' check-in ratings, assessments and optional year of study, only for groups of 10 or more students; deletion within 30 days (except the safety case below); encrypted database backups kept for up to 7 days, so deleted data can stay in a backup that long; user rights; age 16 and over; contact Info@wellmindly.com.</dd>
+                  <dd>What we collect, including mood check-ins as a 1 to 5 rating only (there are no check-in notes); that WriteMindly messages, TalkMindly posts and check-in scores are sent to Google Gemini, and that for self-discovery results the assessment's name and the student's level on each dimension are sent to Gemini to write a summary (no typed text; results that suggest the student may need support get no AI summary); check-in results that don't suggest support also get a short AI summary when the result page opens, from the check-in's name and the student's level on each dimension; who we share with (AWS, Google, Apple, analytics, email provider); optional study details (year of study only, if the student gives it; faculty is not collected); nothing individual is shared with universities, which may see campus totals and trends built from many students' check-in ratings, assessments and optional year of study, only for groups of 10 or more students; deletion within 30 days (except the safety case below); encrypted database backups kept for up to 7 days, so deleted data can stay in a backup that long; user rights; age 16 and over; contact Info@wellmindly.com.</dd>
                   <dt>Safety exception (Section 7)</dt>
                   <dd>If a student deletes a TalkMindly post that was flagged as a possible risk to their safety, it is hidden straight away from them and from other students. The safety team can still see the post and its replies for up to 90 days, so they can check on the student's safety. After 90 days it is removed. If the student deletes their account, the post is deleted with the account. The TalkMindly delete confirmation tells the student the same.</dd>
                   <dt>How acceptance is recorded</dt>
-                  <dd>On our server, with the policy version (its "Last updated" date) and the time: when a student signs up, and each time they sign in with email and password, Google or Apple (one record per version). Agreement is still given by continuing past the sign-in screen; a new version is recorded at the student's next sign-in, nobody is asked to accept it separately. If saving fails, sign-in still works and that sign-in is not recorded. A signed-in student's own records are returned by <code>GET /api/students/me/consents</code>; the student app does not show them yet. Current version: 2026-12-23.</dd>
+                  <dd>On our server, with the policy version (its "Last updated" date) and the time: when a student signs up, and each time they sign in with email and password, Google or Apple (one record per version). Agreement is still given by continuing past the sign-in screen; a new version is recorded at the student's next sign-in, nobody is asked to accept it separately. If saving fails, sign-in still works and that sign-in is not recorded. A signed-in student's own records are returned by <code>GET /api/students/me/consents</code>; the student app does not show them yet. Current version: 2026-12-24.</dd>
                   <dt>Source</dt>
                   <dd><code>wellmindly-frontend-student/src/pages/legal/legalContent.ts</code>; the 90-day removal is <code>purgeAuthorDeletedCrisisNotes()</code> in <code>wellmindly-backend</code>; acceptance records are <code>ConsentRecord</code>, versions in <code>wellmindly-backend/src/lib/policyVersions.ts</code> (change the date there with the text).</dd>
                 </dl>
@@ -1864,12 +1864,12 @@
 
               <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
                 <h4>Check-in insights use AI without an in-app notice</h4>
-                <p>After a check-in, the title, result band and scores are sent to Google Gemini to write one sentence. This is in Privacy Policy section 4 but students are not told in the app, unlike WriteMindly.</p>
+                <p>After a check-in, the title, result band and scores are sent to Google Gemini to write one sentence. This is in Privacy Policy section 4 but students are not told in the app, unlike WriteMindly. Self-discovery result summaries are labelled &ldquo;Written by AI from your answers&rdquo; on the result and in its PDF, but the app does not name Google there.</p>
               </div>
 
               <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
                 <h4>Terms only mention AI for WriteMindly</h4>
-                <p>Terms section 5 ("AI features") names WriteMindly only. TalkMindly safety checks and check-in insights also use Gemini; only the Privacy Policy says so.</p>
+                <p>Terms section 5 ("AI features") names WriteMindly only. TalkMindly safety checks, check-in insights and self-discovery result summaries also use Gemini; only the Privacy Policy says so.</p>
               </div>
 
               <div class="glass-card policy-item-card pg-card pg-gap" data-pg-section="gap" data-audience="student">
